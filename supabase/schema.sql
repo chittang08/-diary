@@ -301,7 +301,15 @@ $$;
 
 -- 탈퇴: 내 계정과 내 기록·사진 정보가 지워짐 (연결된 표는 cascade).
 -- 짝꿍이 남으면 다이어리는 유지되고 새 초대 코드를 줌. 혼자였다면 다이어리도 지움.
--- (사진 파일 자체는 앱이 Storage API 로 먼저 지움)
+-- (사진 파일 자체는 앱이 my_photo_files() 목록을 받아 Storage API 로 먼저 지움. DB 에서는 직접 못 지움)
+create or replace function public.my_photo_files()
+returns text[]
+language sql stable security definer set search_path = public
+as $$
+  select coalesce(array_agg(name), '{}') from storage.objects
+  where bucket_id = 'photos' and owner_id = auth.uid()::text;
+$$;
+
 create or replace function public.delete_my_account()
 returns void
 language plpgsql security definer set search_path = public
@@ -313,6 +321,10 @@ begin
   end if;
   if not exists (select 1 from auth.users where id = uid) then
     raise exception '이미 탈퇴한 계정이에요';
+  end if;
+  -- 사진 파일은 저장소 API 로만 지울 수 있어서 앱이 먼저 지움. 하나라도 남았으면 막아서, 주인 없는 파일이 영영 남지 않게
+  if exists (select 1 from storage.objects where bucket_id = 'photos' and owner_id = uid::text) then
+    raise exception '아직 지워지지 않은 사진 파일이 있어요';
   end if;
   select couple_id into cid from public.couple_members where user_id = uid;
 
@@ -381,6 +393,8 @@ revoke execute on function public.join_couple(text)        from public, anon;
 revoke execute on function public.my_couple_id()           from public, anon;
 revoke execute on function public.delete_my_account()      from public, anon;
 grant  execute on function public.delete_my_account()      to authenticated;
+revoke execute on function public.my_photo_files()         from public, anon;
+grant  execute on function public.my_photo_files()         to authenticated;
 revoke execute on function public.save_push_subscription(text, text, text) from public, anon;
 grant  execute on function public.save_push_subscription(text, text, text) to authenticated;
 grant  execute on function public.create_couple()          to authenticated;

@@ -2184,11 +2184,10 @@ async function deleteAccount(){
   if(!await askConfirm('내 계정과 내가 쓴 기록·사진이 모두 지워지고 되돌릴 수 없어요.'
     +(partner?' 짝꿍의 기록은 남고, 짝꿍은 새 초대 코드로 다른 사람을 초대할 수 있어요.':''),'정말 탈퇴할까요?')) return;
   try{
-    if(couple){   // 내가 올린 사진 파일부터 지움 (DB 행은 서버 함수가 지움)
-      var ph=await sb.from('photos').select('storage_path').eq('uploader_id',me.id);
-      var paths=(ph.data||[]).map(function(p){return p.storage_path;});
-      if(paths.length){var rm=await sb.storage.from('photos').remove(paths);if(rm.error) throw rm.error;}
-    }
+    // 내 사진 파일부터 전부 지움 (기록 없이 파일만 남은 것까지). 하나라도 남으면 서버 함수가 탈퇴를 막음. DB 행은 서버 함수가 지움
+    var f=await sb.rpc('my_photo_files');
+    if(f.error) throw f.error;
+    for(var i=0;i<f.data.length;i+=100){var rm=await sb.storage.from('photos').remove(f.data.slice(i,i+100));if(rm.error) throw rm.error;}
     var r=await sb.rpc('delete_my_account');
     if(r.error) throw r.error;
   }catch(err){
