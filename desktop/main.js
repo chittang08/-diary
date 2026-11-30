@@ -65,7 +65,8 @@ else {
     // 다이어리 밖으로 나가는 링크는 이 창이 아니라 평소 쓰는 브라우저에서 열림
     const outside = (url) => !url.startsWith(SITE);
     const openOutside = (url) => { if (/^https?:/.test(url)) shell.openExternal(url); };
-    win.webContents.setWindowOpenHandler(({ url }) => { if (outside(url)) openOutside(url); return { action: 'deny' }; });
+    // 새 창으로 여는 링크(방침·약관 등)는 같은 사이트여도 기본 브라우저로
+    win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
     win.webContents.on('will-navigate', (e, url) => { if (outside(url)) { e.preventDefault(); openOutside(url); } });
   });
   app.on('window-all-closed', () => app.quit());

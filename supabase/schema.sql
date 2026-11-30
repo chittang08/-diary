@@ -30,6 +30,8 @@
 create table public.profiles (
   id          uuid primary key references auth.users(id) on delete cascade,
   nickname    text check (nickname is null or char_length(nickname) between 1 and 20),
+  terms_version    int,           -- 동의한 방침·약관 버전 (index.html 의 TERMS_VERSION 보다 작으면 동의 창이 뜸)
+  terms_agreed_at  timestamptz,
   created_at  timestamptz not null default now()
 );
 
@@ -299,6 +301,18 @@ end
 $$;
 
 
+-- 첫 로그인 동의 창에서 부름. 버전과 시각은 서버가 기록 (profiles 는 nickname 만 직접 고칠 수 있음)
+create or replace function public.agree_terms(v int)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if auth.uid() is null then raise exception '로그인이 필요해요'; end if;
+  if v is null or v < 1 or v > 100 then raise exception '잘못된 약관 버전이에요'; end if;
+  update public.profiles set terms_version = v, terms_agreed_at = now() where id = auth.uid();
+end
+$$;
+
 -- 탈퇴: 내 계정과 내 기록·사진 정보가 지워짐 (연결된 표는 cascade).
 -- 짝꿍이 남으면 다이어리는 유지되고 새 초대 코드를 줌. 혼자였다면 다이어리도 지움.
 -- (사진 파일 자체는 앱이 my_photo_files() 목록을 받아 Storage API 로 먼저 지움. DB 에서는 직접 못 지움)
@@ -395,6 +409,8 @@ revoke execute on function public.delete_my_account()      from public, anon;
 grant  execute on function public.delete_my_account()      to authenticated;
 revoke execute on function public.my_photo_files()         from public, anon;
 grant  execute on function public.my_photo_files()         to authenticated;
+revoke execute on function public.agree_terms(int)         from public, anon;
+grant  execute on function public.agree_terms(int)         to authenticated;
 revoke execute on function public.save_push_subscription(text, text, text) from public, anon;
 grant  execute on function public.save_push_subscription(text, text, text) to authenticated;
 grant  execute on function public.create_couple()          to authenticated;

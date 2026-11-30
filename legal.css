@@ -1,0 +1,30 @@
+/* privacy.html · terms.html 공용. 다이어리 첫 로그인 동의 창 안(iframe)에서도 그대로 보임 */
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
+@import url('https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{--ink:#2E2925;--ink2:#6E6259;--paper:#FCF6E8;--desk:#E7DBC6;--rose-deep:#A15A66;--line:rgba(70,55,42,.14);
+  --hand:'Gaegu','Pretendard Variable',system-ui,sans-serif;--body:'Pretendard Variable','Pretendard',-apple-system,'Apple SD Gothic Neo',sans-serif;}
+html{background:var(--desk);}
+body{font-family:var(--body);color:var(--ink);font-size:15px;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere;padding:28px 16px 56px;}
+main{max-width:720px;margin:0 auto;background:var(--paper);border-radius:4px 12px 12px 4px;padding:36px 32px 40px;box-shadow:0 18px 40px -28px rgba(70,45,30,.6);}
+.back{display:inline-block;margin-bottom:18px;font-family:var(--hand);font-size:17px;color:var(--rose-deep);text-decoration:none;}
+.back:hover{text-decoration:underline;}
+h1{font-family:var(--hand);font-size:34px;line-height:1.2;margin-bottom:6px;}
+.meta{font-size:13px;color:var(--ink2);margin-bottom:20px;}
+h2{font-size:17px;margin:30px 0 8px;padding-top:18px;border-top:1px solid var(--line);}
+h2:first-of-type{border-top:none;padding-top:0;}
+p,li{color:var(--ink2);}
+p+p{margin-top:8px;}
+ul,ol{padding-left:20px;margin:6px 0;}
+li+li{margin-top:4px;}
+strong{color:var(--ink);}
+a{color:var(--rose-deep);}
+.tbl{overflow-x:auto;margin:10px 0;}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:480px;}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;color:var(--ink2);}
+th{background:rgba(246,201,210,.28);color:var(--ink);font-weight:600;}
+/* 동의 창 안에 들어갈 때: 바깥 여백·그림자·돌아가기 링크 없이 종이만 */
+.embed body{padding:0;background:var(--paper);}
+.embed main{border-radius:0;box-shadow:none;padding:20px 18px 28px;}
+.embed .back{display:none;}
+@media (max-width:560px){body{padding:16px 12px 40px;}main{padding:26px 18px 30px;}h1{font-size:29px;}}

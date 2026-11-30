@@ -142,7 +142,16 @@ body{background-color:var(--desk);color:var(--ink);font-family:var(--body);font-
 .gate-link:hover{color:var(--rose-deep);}
 .account-delete{font-size:12.5px;opacity:.65;}
 .account-delete:hover{opacity:1;color:var(--red);}
-.paper>.account-delete{margin:10px auto 0;}
+.acct-links{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 16px;margin-top:10px;}
+.acct-links .gate-link{margin:0;font-size:12.5px;}
+.gate-legal{margin-top:14px;text-align:center;font-size:12px;color:var(--ink2);}
+.gate-legal a{color:inherit;text-underline-offset:3px;}
+/* 첫 로그인 동의 창: 방침·약관을 카드 안에서 바로 읽게 */
+.consent-doc{display:block;width:100%;height:min(40vh,340px);border:1px solid rgba(70,55,42,.16);border-radius:6px;background:var(--paper);margin-bottom:12px;}
+.consent-check{display:flex;align-items:flex-start;gap:9px;font-size:13.5px;line-height:1.5;color:var(--ink);padding:5px 0;cursor:pointer;word-break:keep-all;}
+.gate .consent-check input{width:18px;height:18px;flex:0 0 auto;margin-top:1px;padding:0;border:none;accent-color:var(--rose-deep);cursor:pointer;}
+.consent-all{font-weight:600;border-bottom:1px solid rgba(70,55,42,.12);padding-bottom:9px;margin-bottom:3px;}
+#consent-ok{margin-top:12px;}
 .invite-code{font-family:var(--hand);font-size:42px;font-weight:700;letter-spacing:.2em;text-align:center;color:var(--rose-deep);
   background:rgba(255,253,245,.7);border:1.5px dashed rgba(191,110,126,.55);border-radius:10px;padding:12px 0 14px .2em;margin-bottom:12px;}
 
@@ -743,7 +752,12 @@ else if(new URLSearchParams(location.search).has('shell')){
 
   </div>
   <div class="page-foot"><span>‹</span><span id="page-num">1 / 3</span><span>›</span></div>
-  <button type="button" class="gate-link account-delete" id="btn-delete" onclick="deleteAccount()" hidden>탈퇴하기</button>
+  <div class="acct-links" id="acct-links" hidden>
+    <button type="button" class="gate-link" onclick="openNickSet(false)">별명 바꾸기</button>
+    <a class="gate-link" href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>
+    <a class="gate-link" href="terms.html" target="_blank" rel="noopener">이용약관</a>
+    <button type="button" class="gate-link account-delete" onclick="deleteAccount()">탈퇴하기</button>
+  </div>
   </div>
  </div>
 </div>
@@ -867,12 +881,44 @@ else if(new URLSearchParams(location.search).has('shell')){
         <button type="button" data-mode="solo">혼자할게요</button>
       </div>
       <form id="auth-form">
-        <input id="auth-nick" type="text" placeholder="닉네임 (짝꿍에게 보일 이름)" maxlength="12" hidden>
+        <input id="auth-name" type="text" placeholder="이름 (실명)" maxlength="20" autocomplete="name" hidden>
         <input id="auth-email" type="email" placeholder="이메일" autocomplete="email" required>
         <input id="auth-pw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" minlength="6" required>
         <button type="submit" class="gate-btn" id="auth-submit">로그인</button>
       </form>
       <div class="gate-msg" id="auth-msg"></div>
+      <p class="gate-legal"><a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a> · <a href="terms.html" target="_blank" rel="noopener">이용약관</a></p>
+    </section>
+
+    <!-- 처음 로그인하면(또는 방침·약관이 바뀌면) 다이어리보다 먼저 보이는 동의 창 -->
+    <section id="gate-consent" hidden>
+      <div class="gate-title">시작하기 전에</div>
+      <p class="gate-sub">우리 다이어리를 쓰려면 아래 내용을 읽고 동의해 주세요.</p>
+      <div class="gate-tabs" id="consent-tabs">
+        <button type="button" data-doc="privacy.html" class="on">개인정보처리방침</button>
+        <button type="button" data-doc="terms.html">이용약관</button>
+      </div>
+      <iframe class="consent-doc" id="consent-doc" title="개인정보처리방침과 이용약관"></iframe>
+      <label class="consent-check consent-all"><input type="checkbox" id="consent-all"> 모두 동의해요</label>
+      <label class="consent-check"><input type="checkbox" class="consent-req"> (필수) 이용약관에 동의해요</label>
+      <label class="consent-check"><input type="checkbox" class="consent-req"> (필수) 개인정보 수집·이용과 국외 이전에 동의해요</label>
+      <label class="consent-check"><input type="checkbox" class="consent-req"> (필수) 만 14세 이상이에요</label>
+      <button type="button" class="gate-btn" id="consent-ok" disabled>동의하고 시작하기</button>
+      <div class="gate-msg" id="consent-msg"></div>
+      <button type="button" class="gate-link" onclick="signOut()">동의하지 않아요 (로그아웃)</button>
+      <button type="button" class="gate-link account-delete" onclick="deleteAccount()">탈퇴하기</button>
+    </section>
+
+    <!-- 동의 직후(실명으로 가입한 경우) 또는 다이어리 맨 아래 '별명 바꾸기'에서 -->
+    <section id="gate-nickset" hidden>
+      <div class="gate-title">별명을 정할까요?</div>
+      <p class="gate-sub" id="nickset-sub"></p>
+      <form id="nickset-form">
+        <input id="nickset-input" type="text" placeholder="별명" maxlength="20" autocomplete="off" required>
+        <button type="submit" class="gate-btn">이 별명으로 할게요</button>
+      </form>
+      <div class="gate-msg" id="nickset-msg"></div>
+      <button type="button" class="gate-link" id="nickset-skip" onclick="nickDone()"></button>
     </section>
 
     <section id="gate-couple" hidden>
@@ -1778,7 +1824,7 @@ function bellClick(){
 }
 // 이 기기에서 처음 한 번만 알림을 켤지 물어봄 (대답은 기기에 기억해 두고, 나중에는 대화 창의 종 버튼으로 켤 수 있음)
 function maybeAskPush(){
-  if(!me||!pushSupported()||Notification.permission!=='default'||localStorage.getItem('diary_push_asked')) return;
+  if(!me||needsConsent()||!pushSupported()||Notification.permission!=='default'||localStorage.getItem('diary_push_asked')) return;
   document.getElementById('push-ask').hidden=false;
   document.getElementById('push-ask-card').focus();   // 화면 읽어 주는 기능이 창을 읽도록 (테두리 표시는 없음)
 }
@@ -1988,7 +2034,7 @@ var justCreated=false;
 var authMode='login';
 
 function showGateSection(id){
-  ['gate-loading','gate-auth','gate-couple','gate-wait','gate-error'].forEach(function(s){
+  ['gate-loading','gate-auth','gate-consent','gate-nickset','gate-couple','gate-wait','gate-error'].forEach(function(s){
     document.getElementById(s).hidden=(s!==id);
   });
   document.getElementById('gate').hidden=!id;
@@ -2000,6 +2046,7 @@ function renderGate(){
     showGateSection('gate-error');return;
   }
   if(!me){showGateSection('gate-auth');}
+  else if(needsConsent()) showConsent();   // 동의 전에는 다이어리도 연결 화면도 안 보임
   else if(!couple&&isSolo()){startSolo();return;}   // 혼자할게요로 가입: 연결 화면 없이 바로 내 다이어리를 만듦 (메일 인증 뒤 처음 로그인할 때도)
   else if(!couple){
     document.getElementById('gate-nick').textContent=(myProfile&&myProfile.nickname)||'';
@@ -2012,6 +2059,66 @@ function renderGate(){
   else {justCreated=false;enterDiary();}   // 짝꿍이 들어오면 코드는 무효화되고 바로 다이어리로
   renderCoupleHeader();
 }
+
+// ===== 첫 로그인 동의 + 별명 =====
+var TERMS_VERSION=1;   // 방침·약관 내용을 바꾸면 올림: 모두 다음 로그인 때 동의 창을 다시 봄
+function needsConsent(){return !!(me&&myProfile&&(myProfile.terms_version||0)<TERMS_VERSION);}
+function showConsent(){
+  if(isGateShown()&&!document.getElementById('gate-consent').hidden) return;   // 이미 보고 있으면 체크한 것을 지우지 않음
+  document.querySelectorAll('#gate-consent input').forEach(function(c){c.checked=false;});
+  document.getElementById('consent-ok').disabled=true;
+  document.getElementById('consent-msg').textContent='';
+  showConsentDoc('privacy.html');
+  showGateSection('gate-consent');
+}
+function showConsentDoc(doc){
+  document.querySelectorAll('#consent-tabs button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-doc')===doc);});
+  document.getElementById('consent-doc').src=doc;
+}
+document.querySelectorAll('#consent-tabs button').forEach(function(b){
+  b.addEventListener('click',function(){showConsentDoc(b.getAttribute('data-doc'));});
+});
+document.getElementById('gate-consent').addEventListener('change',function(e){
+  var reqs=[].slice.call(document.querySelectorAll('.consent-req'));
+  if(e.target.id==='consent-all') reqs.forEach(function(c){c.checked=e.target.checked;});
+  var all=reqs.every(function(c){return c.checked;});
+  document.getElementById('consent-all').checked=all;
+  document.getElementById('consent-ok').disabled=!all;
+});
+document.getElementById('consent-ok').addEventListener('click',async function(){
+  var btn=this,msg=document.getElementById('consent-msg');
+  msg.textContent='';btn.disabled=true;
+  var first=!myProfile.terms_version;
+  var r=await sb.rpc('agree_terms',{v:TERMS_VERSION});
+  btn.disabled=false;
+  if(r.error){msg.textContent='저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';return;}
+  myProfile.terms_version=TERMS_VERSION;
+  // 실명으로 가입한 사람은 처음 한 번 별명을 정할지 물어봄 (예전 닉네임 가입자는 이미 별명이 있음)
+  if(first&&me.user_metadata&&me.user_metadata.real_name) openNickSet(true);
+  else nickDone();
+});
+function nickDone(){renderGate();maybeAskPush();}   // 알림 묻는 창은 동의·별명 창이 다 닫힌 뒤에
+function openNickSet(first){
+  var real=(me.user_metadata&&me.user_metadata.real_name)||'';
+  var cur=(myProfile&&myProfile.nickname)||'';
+  var who=isSolo()?'다이어리에':'짝꿍에게는';
+  document.getElementById('nickset-sub').textContent=first&&real
+    ?who+' 이 이름이 보여요. 정하지 않으면 실명 “'+real+'”(으)로 보여요.'
+    :who+' 이 이름이 보여요. 지금 이름은 “'+cur+'”이에요.';
+  document.getElementById('nickset-skip').textContent=first?'그냥 실명으로 할게요':'그대로 둘게요';
+  document.getElementById('nickset-input').value=first?'':cur;
+  document.getElementById('nickset-msg').textContent='';
+  showGateSection('gate-nickset');
+}
+document.getElementById('nickset-form').addEventListener('submit',async function(e){
+  e.preventDefault();
+  var v=document.getElementById('nickset-input').value.trim(),msg=document.getElementById('nickset-msg');
+  if(!v){msg.textContent='별명을 입력해 주세요.';return;}
+  var r=await sb.from('profiles').update({nickname:v}).eq('id',me.id);
+  if(r.error){msg.textContent='저장하지 못했어요. 다시 해 주세요.';return;}
+  myProfile.nickname=v;
+  nickDone();
+});
 
 function isSolo(){return !!(me&&me.user_metadata&&me.user_metadata.solo);}
 var soloCreating=false;
@@ -2039,7 +2146,7 @@ function enterDiary(){
 function renderCoupleHeader(){
   var el=document.getElementById('header-couple');
   document.getElementById('btn-logout').hidden=!me;
-  document.getElementById('btn-delete').hidden=!me;
+  document.getElementById('acct-links').hidden=!me;
   document.getElementById('cover-tabs').hidden=!me;   // 로그인 전에는 표지에 책갈피가 없음
   if(!couple){el.innerHTML='';return;}
   var myNick=(myProfile&&myProfile.nickname)||'나';
@@ -2060,7 +2167,7 @@ function renderCoupleHeader(){
 
 async function loadCouple(){
   couple=null;partner=null;myProfile=null;
-  var p=await sb.from('profiles').select('id,nickname').eq('id',me.id).maybeSingle();
+  var p=await sb.from('profiles').select('id,nickname,terms_version').eq('id',me.id).maybeSingle();
   myProfile=p.data;
   var mem=await sb.from('couple_members').select('couple_id').eq('user_id',me.id).maybeSingle();
   if(mem.error) throw mem.error;
@@ -2105,15 +2212,14 @@ function koreanAuthError(err){
 
 function setAuthMode(mode){
   authMode=mode;
-  document.querySelectorAll('.gate-tabs button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-mode')===mode);});
-  var nick=document.getElementById('auth-nick'),isNew=mode!=='login';
-  nick.hidden=!isNew;nick.required=isNew;
-  nick.placeholder=mode==='solo'?'닉네임':'닉네임 (짝꿍에게 보일 이름)';
+  document.querySelectorAll('#gate-auth .gate-tabs button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-mode')===mode);});
+  var name=document.getElementById('auth-name'),isNew=mode!=='login';
+  name.hidden=!isNew;name.required=isNew;
   document.getElementById('auth-pw').autocomplete=isNew?'new-password':'current-password';
   document.getElementById('auth-submit').textContent=mode==='solo'?'혼자 시작하기':isNew?'가입하기':'로그인';
   var msg=document.getElementById('auth-msg');msg.textContent='';msg.className='gate-msg';
 }
-document.querySelectorAll('.gate-tabs button').forEach(function(b){
+document.querySelectorAll('#gate-auth .gate-tabs button').forEach(function(b){
   b.addEventListener('click',function(){setAuthMode(b.getAttribute('data-mode'));});
 });
 
@@ -2124,11 +2230,14 @@ document.getElementById('auth-form').addEventListener('submit',async function(e)
   var msg=document.getElementById('auth-msg');
   var btn=document.getElementById('auth-submit');
   msg.textContent='';msg.className='gate-msg';
+  var name=document.getElementById('auth-name').value.trim();
+  if(authMode!=='login'&&!name){msg.textContent='이름을 입력해 주세요.';return;}
   btn.disabled=true;
   try{
     if(authMode!=='login'){
-      var nick=document.getElementById('auth-nick').value.trim();
-      var meta=authMode==='solo'?{nickname:nick,solo:true}:{nickname:nick};
+      // 실명은 계정 정보(본인만 봄)에 두고, 별명을 정하기 전까지는 짝꿍에게 보일 이름으로도 씀
+      var meta={nickname:name,real_name:name};
+      if(authMode==='solo') meta.solo=true;
       var r=await sb.auth.signUp({email:email,password:pw,options:{data:meta,emailRedirectTo:location.origin+location.pathname}});
       if(r.error) throw r.error;
       if(!r.data.session){
