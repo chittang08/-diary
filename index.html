@@ -619,7 +619,7 @@ else if(new URLSearchParams(location.search).has('shell')){
 <body class="cover-on">
 
 <!-- 표지 -->
-<div id="cover" class="cover-screen" onclick="if(event.clientX>=window.innerWidth/2)openBook()">
+<div id="cover" class="cover-screen" onclick="openBook()">
  <div class="container"><div class="book">
   <div class="cover-wrap">
     <div class="cover-edges bottom"></div>
@@ -2140,6 +2140,7 @@ document.getElementById('auth-form').addEventListener('submit',async function(e)
       var l=await sb.auth.signInWithPassword({email:email,password:pw});
       if(l.error) throw l.error;
     }
+    document.getElementById('auth-pw').value='';   // 들어간 뒤엔 비밀번호를 칸에 남기지 않음 (로그아웃·탈퇴하면 이 카드가 다시 보여서)
   }catch(err){
     msg.textContent=koreanAuthError(err);
   }finally{
@@ -2198,8 +2199,8 @@ async function deleteAccount(){
   try{await sb.auth.signOut({scope:'local'});}catch(e){}   // 계정은 이미 없으니 이 기기 세션만 정리
   me=null;couple=null;partner=null;myProfile=null;justCreated=false;
   setAuthMode('login');
-  closeBook();
-  renderGate();
+  document.getElementById('auth-email').value='';document.getElementById('auth-pw').value='';   // 지워진 계정 정보를 칸에 남기지 않음
+  renderGate();   // 표지로 덮지 않음: 덮으면 아래 '탈퇴가 완료됐어요' 안내가 표지 뒤에 가려짐
   var msg=document.getElementById('auth-msg');msg.className='gate-msg ok';msg.textContent='탈퇴가 완료됐어요. 그동안 고마웠어요.';
 }
 
