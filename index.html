@@ -579,13 +579,27 @@ html,body{overscroll-behavior-y:contain;}
 .float .place-bar{bottom:58px;}
 .float .chat-toast{right:62px;bottom:56px;}
 .float .chat-bell{display:none;}   /* 이 프로그램 안에서는 푸시 알림을 못 받음 */
-/* 창 테두리가 없으니: 스프링이나 제목 쪽을 잡고 끌면 창이 움직이고, 오른쪽 위 ✕ 로 닫음 */
+/* 창 테두리가 없으니: 스프링이나 제목 쪽을 잡고 끌면 창이 움직이고, 오른쪽 위 동그라미를 누르면 맥처럼 닫기·최소화·크게 보기 버튼이 펼쳐짐 */
 .float .spiral,.float .cover-spiral,.float .header>div:first-child{-webkit-app-region:drag;pointer-events:auto;}
 .float .header .code{-webkit-app-region:no-drag;}
-.shell-close{display:none;}
-.float .shell-close{display:block;position:fixed;z-index:9700;top:10px;right:11px;width:28px;height:28px;border:1px solid rgba(70,55,42,.25);border-radius:50%;
-  background:var(--paper2);font-size:13px;line-height:1;color:var(--ink2);box-shadow:0 3px 8px -4px rgba(46,41,37,.5);-webkit-app-region:no-drag;}
-.float .shell-close:hover{color:var(--red);border-color:rgba(190,78,67,.5);}
+.win-ctl{display:none;}
+/* 접혀 있을 땐 동그라미 하나(•••). 마우스를 올리거나 Tab 으로 들어오면 닫기·최소화·크게 보기가 왼쪽부터 차례로 오른쪽으로 펼쳐짐 */
+.float .win-ctl{display:flex;gap:7px;position:fixed;z-index:9700;top:10px;right:11px;pointer-events:none;-webkit-app-region:no-drag;}
+.float .win-ctl:hover{pointer-events:auto;}   /* 펼친 동안엔 버튼 사이 틈도 '올라와 있음'으로 쳐서, 옆 버튼으로 옮겨 가다 접히지 않게 */
+.win-btn{display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:1px solid rgba(70,55,42,.22);border-radius:50%;
+  background:#fff;color:var(--ink2);box-shadow:0 3px 8px -4px rgba(46,41,37,.5);cursor:pointer;pointer-events:auto;
+  transition:opacity .18s .25s,transform .18s .25s,color .15s,border-color .15s;}   /* 마우스가 떠나면 잠깐 있다 접힘 */
+.win-btn svg{width:12px;height:12px;transition:transform .15s;}
+.win-btn:hover,.win-btn:focus-visible{color:var(--ink);border-color:rgba(70,55,42,.45);}
+.win-btn:hover svg,.win-btn:focus-visible svg{transform:scale(1.25);}
+.win-ctl .win-btn:not(.win-more){opacity:0;transform:translateX(-10px) scale(.6);pointer-events:none;}
+.win-more{position:absolute;top:0;right:0;}
+/* :focus-within 대신 :focus-visible — 마우스로 누른 뒤 남는 포커스 때문에 펼쳐진 채 멈추지 않게 */
+.win-ctl:hover .win-btn:not(.win-more),.win-ctl:has(:focus-visible) .win-btn:not(.win-more){opacity:1;transform:none;pointer-events:auto;transition-delay:0s;}
+.win-ctl:hover .win-btn:nth-child(2),.win-ctl:has(:focus-visible) .win-btn:nth-child(2){transition-delay:.04s;}
+.win-ctl:hover .win-btn:nth-child(3),.win-ctl:has(:focus-visible) .win-btn:nth-child(3){transition-delay:.08s;}
+.win-ctl:hover .win-more,.win-ctl:has(:focus-visible) .win-more{opacity:0;pointer-events:none;transition-delay:0s;}
+@media (prefers-reduced-motion:reduce){.win-btn,.win-btn svg{transition:none;}}
 </style>
 <script>
 // 컴퓨터용 앱 창이면 책만 보이는 모양으로 바꿈.
@@ -812,8 +826,13 @@ else if(new URLSearchParams(location.search).has('shell')){
   <div class="photo-view-cap"></div>
 </div>
 
-<!-- 전용 프로그램(테두리 없는 창)에서만 보이는 닫기 버튼 -->
-<button type="button" class="shell-close" onclick="window.close()" aria-label="다이어리 닫기" title="닫기">✕</button>
+<!-- 전용 프로그램(테두리 없는 창)에서만 보이는 창 버튼: 맥처럼 닫기·최소화·크게 보기, 마우스를 올리면 펼쳐짐 (최소화·크게 보기는 desktop/preload.js 를 거침) -->
+<div class="win-ctl">
+  <button type="button" class="win-btn" onclick="window.close()" aria-label="다이어리 닫기" title="닫기"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg></button>
+  <button type="button" class="win-btn" onclick="window.diaryWin&&diaryWin.send('min')" aria-label="최소화" title="최소화"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 6h6"/></svg></button>
+  <button type="button" class="win-btn" onclick="window.diaryWin&&diaryWin.send('zoom')" aria-label="크게 보기" title="크게 보기"><svg viewBox="0 0 12 12" fill="currentColor"><path d="M3 3h3.6L3 6.6zM9 9H5.4L9 5.4z"/></svg></button>
+  <button type="button" class="win-btn win-more" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 12 12" fill="currentColor"><circle cx="2.8" cy="6" r="1.1"/><circle cx="6" cy="6" r="1.1"/><circle cx="9.2" cy="6" r="1.1"/></svg></button>
+</div>
 <!-- 이 기기에서 처음 한 번: 알림을 켤지 물어보는 창 -->
 <div class="push-ask" id="push-ask" hidden>
   <div class="push-ask-card" id="push-ask-card" role="alertdialog" tabindex="-1" aria-labelledby="push-ask-title" aria-describedby="push-ask-sub">

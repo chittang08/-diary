@@ -1,9 +1,9 @@
 // 컴퓨터용 다이어리 앱 껍데기 (Electron): 창 테두리·배경 없이 책만 화면에 띄움.
 // 내용은 실제 사이트를 그대로 불러오므로, 사이트를 고치면 이 앱에도 바로 반영됨.
-// 책만 보이게 하는 모양(투명 배경, 끌기 손잡이, 닫기 버튼, 양옆 넘기기)은 index.html 의 .shell 규칙이 맡음.
-// 설치: 이 폴더(main.js, package.json)와 favicon.ico(icon.ico 로)를 %LOCALAPPDATA%\DiaryApp 에 복사하고 거기서 `npm install electron`.
+// 책만 보이게 하는 모양(투명 배경, 끌기 손잡이, 창 버튼, 양옆 넘기기)은 index.html 의 .shell 규칙이 맡음.
+// 설치: 이 폴더(main.js, preload.js, package.json)와 favicon.ico(icon.ico 로)를 %LOCALAPPDATA%\DiaryApp 에 복사하고 거기서 `npm install electron`.
 //       (OneDrive 안에 node_modules 를 두지 않으려고 따로 둠)
-const { app, BrowserWindow, screen, shell } = require('electron');
+const { app, BrowserWindow, screen, shell, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const SITE = process.env.DIARY_URL || 'https://chittang08.github.io/-diary/';   // DIARY_URL: 미리보기 서버로 시험할 때만
@@ -33,6 +33,20 @@ else {
       frame: false, transparent: true, hasShadow: false,
       resizable: false, maximizable: false, fullscreenable: false,
       icon: path.join(__dirname, 'icon.ico'),
+      webPreferences: { preload: path.join(__dirname, 'preload.js') },
+    });
+    // 사이트의 창 버튼 (preload.js 를 거쳐 옴). 크게 보기는 맥의 초록 버튼처럼 높이를 화면 끝까지 늘리고, 다시 누르면 원래대로
+    let normal = null;
+    ipcMain.on('win', (e, cmd) => {
+      if (e.sender !== win.webContents) return;
+      if (cmd === 'min') win.minimize();
+      else if (cmd === 'zoom') {
+        if (normal) { win.setBounds(normal); normal = null; return; }
+        normal = win.getBounds();
+        const wa = screen.getDisplayMatching(normal).workArea;
+        const zw = Math.min(880, Math.round((wa.height - 54) * 0.74)) + 74;   // 책 너비는 880 이 최대 (index.html 의 --book-w)
+        win.setBounds({ x: wa.x + Math.round((wa.width - zw) / 2), y: wa.y, width: zw, height: wa.height });
+      }
     });
     if (AS === 'b') { const [x, y] = win.getPosition(); win.setPosition(x + 140, y); }   // 둘을 같이 띄웠을 때 완전히 겹치지 않게
     win.loadURL(SITE);
