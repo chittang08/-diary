@@ -28,7 +28,8 @@
   --bg:#FCF6E8;--bg3:#F2E8D5;
   --desk:#E7DBC6;--paper:#FCF6E8;--paper2:#FFFCF3;
   --cover:#BC5E6B;--cover-ink:#8E3F49;
-  --tab1:#F6C9D2;--tab2:#F6E3B4;--tab3:#CDE1F0;--rose:#BF6E7E;--rose-deep:#A15A66;
+  --tab1:#F6C9D2;--tab2:#F6E3B4;--tab3:#CDE1F0;--tab4:#D7E7C8;
+  --memo-view-dim:.4;   /* 추억 보기 화면 뒤 검정의 진하기 (0~1). 사용자와 보면서 올려 보기로 함 */--rose:#BF6E7E;--rose-deep:#A15A66;
   --hand:'Gaegu','Pretendard Variable',system-ui,sans-serif;
   --body:'Pretendard Variable','Pretendard',-apple-system,'Apple SD Gothic Neo',sans-serif;
   --grain-paper:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .24 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
@@ -464,8 +465,8 @@ body.cover-on{overflow:hidden;}
 .place-actions{justify-content:flex-end;}
 .place-actions .gate-btn{width:auto;margin:0;padding:8px 16px;font-size:16px;}
 .gate-btn.danger{color:var(--red);border-color:rgba(190,78,67,.5);margin-right:auto;}
-#album-new-form{display:flex;flex-direction:column;}
-#album-new-form input[type=text]{font-size:16px;}
+#album-new-form,#note-new-form{display:flex;flex-direction:column;}
+#album-new-form input[type=text],#note-new-form input[type=text]{font-size:16px;}
 .cover-swatches{display:flex;gap:8px;margin:14px 0 12px;flex-wrap:wrap;}
 .swatch{position:relative;width:28px;height:38px;padding:0;border:2px solid rgba(0,0,0,0);border-radius:1px 5px 5px 1px;
   background:linear-gradient(90deg,rgba(0,0,0,.3) 0,rgba(0,0,0,.07) 20%,rgba(0,0,0,0) 34%),var(--c);
@@ -486,6 +487,91 @@ body.cover-on{overflow:hidden;}
   .shelf{grid-template-columns:repeat(3,1fr);gap:14px 10px;}
   .pola-cap{font-size:11.5px;}
   .place-hint{display:none;}
+}
+/* ===== 추억 (노트 표지들 · 노트 안 폴라로이드 · 쓰기 창 · 보기 화면) ===== */
+.note-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:24px 18px;padding:8px 6px 6px 16px;}
+.note-item{position:relative;aspect-ratio:3/4;border:none;border-radius:3px 8px 8px 3px;padding:0;cursor:pointer;
+  background:var(--grain-paper),linear-gradient(90deg,rgba(0,0,0,.2) 0,rgba(0,0,0,.05) 12%,rgba(0,0,0,0) 20%),var(--c);
+  box-shadow:0 0 0 1px rgba(60,40,40,.22),2px 3px 0 -1px #F0E5CF,2px 3px 0 0 rgba(94,74,54,.12),0 14px 22px -14px rgba(60,40,30,.6);transition:transform .2s,box-shadow .2s;}
+.note-item:hover{transform:translateY(-4px) rotate(-1.2deg);box-shadow:0 0 0 1px rgba(60,40,40,.22),2px 3px 0 -1px #F0E5CF,2px 3px 0 0 rgba(94,74,54,.12),0 20px 26px -14px rgba(60,40,30,.7);}
+.note-item::before{content:'';position:absolute;left:-11px;top:8px;bottom:8px;width:24px;background:var(--ring) 0 0/24px 15px round;pointer-events:none;
+  filter:drop-shadow(1px 1px 1px rgba(60,45,32,.2));}   /* 스프링: 사진첩의 작은 책과 구별되게 */
+.note-label{position:absolute;left:20%;right:10%;top:28%;padding:10px 7px 9px;border-radius:2px;
+  background:repeating-linear-gradient(180deg,rgba(88,128,152,0) 0 19px,rgba(88,128,152,.2) 19px 20px),#FFFDF6;
+  font-family:var(--hand);font-size:16px;font-weight:700;line-height:20px;color:#4B332E;text-align:center;word-break:keep-all;overflow-wrap:anywhere;
+  box-shadow:0 1px 2px rgba(60,40,30,.25);transform:rotate(-1.5deg);}
+.note-label.placeholder{color:rgba(75,51,46,.4);}
+.note-count{position:absolute;left:14%;right:0;bottom:8%;text-align:center;font-family:var(--hand);font-size:12px;color:rgba(255,246,236,.92);letter-spacing:.06em;}
+.album-preview .note-item{width:92px;flex:none;cursor:default;margin-left:10px;}
+.album-preview .note-item:hover{transform:none;}
+.memo-plus{width:40px;height:40px;flex:none;border:1.5px dashed rgba(94,74,54,.42);border-radius:50%;background:rgba(255,253,245,.75);padding:0;
+  font-family:var(--hand);font-size:28px;line-height:1;color:var(--rose-deep);transition:transform .2s,background .18s,border-color .18s;}
+.memo-plus:hover{background:#FFFCF3;border-color:rgba(191,110,126,.6);transform:rotate(90deg);}
+.memo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:26px 18px;padding:12px 6px 10px;}
+.memo-pola{position:relative;display:block;width:100%;margin:0;padding:7% 7% 0;border:none;border-radius:1px;background:#FFFEFB;cursor:zoom-in;transform:rotate(-2deg);
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 18px -10px rgba(70,52,36,.65),0 0 0 1px rgba(94,74,54,.1);transition:transform .2s,box-shadow .2s;}
+.memo-pola:nth-child(even){transform:rotate(1.8deg) translateY(5px);}
+.memo-pola:nth-child(3n){transform:rotate(-.8deg) translateY(-3px);}
+.memo-pola:hover{transform:rotate(0) translateY(-4px);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 16px 24px -12px rgba(70,52,36,.7),0 0 0 1px rgba(94,74,54,.1);}
+.memo-pola img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#E9E2D4;}
+.memo-pola-date{display:block;padding:7px 2px 10px;font-family:var(--hand);font-size:14px;color:var(--ink2);text-align:center;}
+.memo-pola-n{position:absolute;top:10%;right:10%;font-family:var(--hand);font-size:11.5px;color:var(--ink2);background:rgba(255,253,245,.92);border-radius:999px;padding:1px 7px;}
+/* 쓰기 창: 왼쪽 사진, 오른쪽 글, 그 아래 한 칸(노트 한 줄) 띄워서 배경 없는 저장하기 */
+.memo-editor{position:fixed;inset:0;z-index:7000;display:flex;flex-direction:column;align-items:center;padding:24px 16px;background:rgba(46,41,37,.38);overflow-y:auto;}
+.memo-edit-panes{display:flex;gap:18px;width:min(820px,100%);margin-top:auto;}
+.memo-pane{position:relative;flex:1;min-width:0;height:min(62vh,480px);border-radius:6px;box-shadow:0 0 0 1px rgba(94,74,54,.12),0 30px 60px -30px rgba(40,25,15,.7);}
+.memo-photos-pane{display:flex;flex-direction:column;gap:14px;padding:16px;overflow-y:auto;background:var(--grain-paper),linear-gradient(180deg,#FFFCF4,#FBF4E4);}
+.memo-thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px;padding-top:6px;}
+.memo-thumbs:empty{display:none;}
+.memo-thumb{position:relative;margin:0;padding:6px 6px 20px;background:#FFFEFB;border-radius:1px;box-shadow:0 8px 14px -9px rgba(70,52,36,.6),0 0 0 1px rgba(94,74,54,.1);}
+.memo-thumb:nth-child(odd){transform:rotate(-1.5deg);}
+.memo-thumb:nth-child(even){transform:rotate(1.2deg);}
+.memo-thumb img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#E9E2D4;}
+.memo-thumb figcaption{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-family:var(--hand);font-size:12px;color:var(--rose-deep);}
+.memo-add-photo{flex:1;min-height:120px;display:flex;align-items:center;justify-content:center;border:1.6px dashed rgba(94,74,54,.35);border-radius:10px;
+  background:rgba(255,255,255,.45);font-family:var(--hand);font-size:21px;color:var(--ink2);cursor:pointer;transition:all .18s;-webkit-tap-highlight-color:transparent;}
+.memo-add-photo:hover{background:#FFFCF3;color:var(--rose-deep);border-color:rgba(191,110,126,.5);}
+.memo-thumbs:not(:empty)+.memo-add-photo{flex:0 0 auto;min-height:0;padding:12px;font-size:17px;}
+.memo-add-photo[hidden]{display:none;}
+.memo-text-pane{overflow:hidden;background:var(--grain-paper),linear-gradient(90deg,rgba(94,74,54,.06),rgba(94,74,54,0) 8%),linear-gradient(180deg,#FFFDF6,#FBF5E6);}
+.memo-text-pane textarea{display:block;width:100%;height:100%;resize:none;border:none;border-radius:0;outline:none;padding:10px 20px 20px 24px;
+  background:var(--rule) 0 0/100% 29px local;font-family:var(--hand);font-size:19px;line-height:29px;color:var(--ink);}
+.memo-text-pane textarea::placeholder{color:var(--ink3);}
+.memo-edit-actions{display:flex;justify-content:center;margin-top:29px;}
+.memo-save{background:none;border:1.6px solid var(--ink);border-radius:999px;padding:9px 40px;font-family:var(--hand);font-size:21px;font-weight:700;letter-spacing:.04em;
+  color:var(--ink);opacity:.85;transition:opacity .15s,transform .15s;}
+.memo-save:hover{opacity:1;transform:translateY(-1px);}
+.memo-save:disabled{opacity:.45;cursor:progress;transform:none;}
+.memo-edit-msg{min-height:1.4em;margin:10px 0 auto;font-size:13.5px;font-weight:600;color:#7A231B;text-align:center;}
+.memo-x{position:fixed;top:12px;right:12px;z-index:2;width:38px;height:38px;border:none;border-radius:50%;background:rgba(255,253,245,.85);color:var(--ink2);font-size:16px;
+  box-shadow:0 4px 10px -4px rgba(0,0,0,.4);}
+.memo-x:hover{color:var(--rose-deep);background:#FFFCF3;}
+/* 보기 화면: 사진은 왼쪽(검은 반투명 위), 글은 오른쪽 종이에 */
+.memo-view{position:fixed;inset:0;z-index:7400;display:flex;align-items:stretch;justify-content:center;gap:24px;padding:28px;background:rgba(0,0,0,var(--memo-view-dim));}
+.memo-view-photos{flex:1.25 1 0;min-width:0;max-width:640px;display:flex;flex-direction:column;align-items:center;gap:16px;overflow-y:auto;padding:4px 2px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent;}
+.memo-view-photos img{display:block;max-width:100%;max-height:calc(100vh - 72px);border-radius:3px;background:#111;box-shadow:0 20px 50px rgba(0,0,0,.5);}
+.memo-view-paper{position:relative;flex:1 1 0;min-width:0;max-width:440px;align-self:center;max-height:calc(100vh - 56px);overflow-y:auto;padding:24px 22px 20px 28px;border-radius:4px;
+  background:var(--grain-paper),var(--rule-soft),linear-gradient(180deg,#FFFCF4,#FBF4E4);background-attachment:local;
+  box-shadow:0 0 0 1px rgba(94,74,54,.12),0 30px 60px -30px rgba(0,0,0,.7);}
+.memo-view-meta{font-family:var(--hand);font-size:15px;line-height:29px;color:var(--ink2);}
+.memo-view-body{font-family:var(--hand);font-size:19px;line-height:29px;color:var(--ink);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;}
+.memo-view-body:empty::before{content:'남긴 글이 없어요';color:var(--ink3);}
+.memo-view-del{display:block;margin:18px 0 0 auto;border:none;background:none;font-family:var(--hand);font-size:14px;color:var(--ink3);text-decoration:underline;text-underline-offset:3px;}
+.memo-view-del:hover{color:var(--red);}
+@media(max-width:640px){
+  .memo-editor{padding:58px 12px 18px;}
+  .memo-edit-panes{flex-direction:column;gap:12px;}
+  .memo-pane{flex:none;height:auto;}
+  .memo-photos-pane{overflow:visible;}   /* 사진이 늘면 창이 길어지고 화면 전체가 스크롤됨 */
+  .memo-text-pane{height:36vh;min-height:200px;}
+  .memo-view{flex-direction:column;justify-content:flex-start;gap:14px;padding:58px 12px 16px;overflow-y:auto;}
+  .memo-view-photos{flex:none;max-width:none;flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;}
+  .memo-view-photos img{flex:none;max-width:86vw;max-height:46vh;scroll-snap-align:center;}
+  .memo-view-paper{flex:none;max-width:none;max-height:none;align-self:stretch;overflow:visible;}
+}
+@media(max-width:500px){
+  .note-shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 18px;}
+  .memo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px;}
 }
 .flip-stage{position:fixed;inset:0;z-index:50;pointer-events:none;overflow:hidden;}
 .flip-sheet{position:absolute;transform-origin:left center;transform-style:preserve-3d;border-radius:2px 10px 10px 2px;will-change:transform,opacity;}
@@ -649,6 +735,7 @@ else if(new URLSearchParams(location.search).has('shell')){
         <button class="bookmark" style="--c:var(--tab1)" onclick="event.stopPropagation();openBook('calendar')">캘린더</button>
         <button class="bookmark" style="--c:var(--tab2)" onclick="event.stopPropagation();openBook('album')">사진첩</button>
         <button class="bookmark" style="--c:var(--tab3)" onclick="event.stopPropagation();openBook('chat')">대화</button>
+        <button class="bookmark" style="--c:var(--tab4)" onclick="event.stopPropagation();openBook('memory')">추억</button>
       </div>
     </div>
   </div>
@@ -664,6 +751,7 @@ else if(new URLSearchParams(location.search).has('shell')){
     <button class="bookmark active" data-tab="calendar" style="--c:var(--tab1)" onclick="flipTo('calendar')">캘린더</button>
     <button class="bookmark" data-tab="album" style="--c:var(--tab2)" onclick="flipTo('album')">사진첩</button>
     <button class="bookmark" data-tab="chat" style="--c:var(--tab3)" onclick="flipTo('chat')">대화</button>
+    <button class="bookmark" data-tab="memory" style="--c:var(--tab4)" onclick="flipTo('memory')">추억</button>
   </nav>
   <div class="paper">
   <div class="header">
@@ -750,8 +838,31 @@ else if(new URLSearchParams(location.search).has('shell')){
     </div>
   </div>
 
+  <!-- 추억: 노트 표지들 → 노트를 열면(촤라락) 추억(사진 여러 장 + 글)이 폴라로이드로 -->
+  <div id="tab-memory" class="page" inert>
+    <div class="sheet-wrap">
+    <section class="album-panel" id="note-shelf-panel" aria-label="추억">
+      <div class="album-head">
+        <div class="album-title">추억</div>
+        <button type="button" class="album-add" onclick="openNewNote()">+ 새 노트</button>
+      </div>
+      <div class="note-shelf" id="note-shelf"></div>
+      <div class="album-empty" id="note-empty" hidden>아직 노트가 없어요.<br>첫 노트를 만들어서 추억을 모아 보세요 ♥</div>
+    </section>
+    <section class="album-panel album-open" id="note-view" hidden>
+      <div class="album-head">
+        <button type="button" class="memo-plus" onclick="openMemoEditor()" aria-label="추억 남기기" title="추억 남기기">+</button>
+        <div class="album-title" id="note-view-title"></div>
+        <button type="button" class="album-back" onclick="closeNote()">‹ 노트들</button>
+      </div>
+      <div class="memo-grid" id="memo-grid"></div>
+      <div class="album-empty" id="memo-empty" hidden>왼쪽 위 + 를 눌러서 첫 추억을 남겨 보세요</div>
+    </section>
+    </div>
   </div>
-  <div class="page-foot"><span>‹</span><span id="page-num">1 / 3</span><span>›</span></div>
+
+  </div>
+  <div class="page-foot"><span>‹</span><span id="page-num">1 / 4</span><span>›</span></div>
   <div class="acct-links" id="acct-links" hidden>
     <button type="button" class="gate-link" onclick="openNickSet(false)">별명 바꾸기</button>
     <a class="gate-link" href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>
@@ -813,6 +924,52 @@ else if(new URLSearchParams(location.search).has('shell')){
     </form>
     <div class="day-msg" id="album-new-msg"></div>
   </div>
+</div>
+<!-- 새 추억 노트: 표지에 적을 이름 + 색 -->
+<div id="note-new" class="day-sheet" hidden>
+  <div class="day-card" role="dialog" aria-labelledby="note-new-h">
+    <button type="button" class="day-close" onclick="closeNewNote()" aria-label="닫기">✕</button>
+    <div class="day-title" id="note-new-h">새 노트</div>
+    <div class="day-sub">표지에 적을 이름을 쓰고 색을 골라 주세요</div>
+    <form id="note-new-form">
+      <input id="note-new-title" type="text" maxlength="30" placeholder="노트 이름 (예: 우리의 첫 여행)" required autocomplete="off">
+      <div class="cover-swatches" id="note-swatches"></div>
+      <div class="album-preview">
+        <div class="note-item" id="note-preview" aria-hidden="true"><span class="note-label" id="note-preview-label"></span><span class="note-count">새 노트</span></div>
+        <div class="album-preview-text">표지에 이렇게 적혀요</div>
+      </div>
+      <button type="submit" class="gate-btn">만들기</button>
+    </form>
+    <div class="day-msg" id="note-new-msg"></div>
+  </div>
+</div>
+<!-- 추억 쓰기: 왼쪽 사진, 오른쪽 글, 아래 저장하기 -->
+<div id="memo-editor" class="memo-editor" hidden>
+  <button type="button" class="memo-x" onclick="closeMemoEditor()" aria-label="쓰기 창 닫기">✕</button>
+  <div class="memo-edit-panes" role="dialog" aria-label="추억 남기기">
+    <div class="memo-pane memo-photos-pane">
+      <div class="memo-thumbs" id="memo-thumbs"></div>
+      <label class="memo-add-photo" id="memo-add-photo">
+        <input type="file" id="memo-file" accept="image/*" multiple hidden>
+        <span>+ 사진 추가</span>
+      </label>
+    </div>
+    <div class="memo-pane memo-text-pane">
+      <textarea id="memo-body" maxlength="2000" placeholder="이날의 이야기를 적어 보세요" aria-label="추억 글"></textarea>
+    </div>
+  </div>
+  <div class="memo-edit-actions"><button type="button" class="memo-save" id="memo-save">저장하기</button></div>
+  <div class="memo-edit-msg" id="memo-edit-msg" role="status"></div>
+</div>
+<!-- 추억 보기: 사진은 왼쪽, 글은 오른쪽 종이 -->
+<div id="memo-view" class="memo-view" hidden>
+  <button type="button" class="memo-x" onclick="closeMemoView()" aria-label="닫기">✕</button>
+  <div class="memo-view-photos" id="memo-view-photos"></div>
+  <article class="memo-view-paper" id="memo-view-paper">
+    <div class="memo-view-meta" id="memo-view-meta"></div>
+    <div class="memo-view-body" id="memo-view-body"></div>
+    <button type="button" class="memo-view-del" id="memo-view-del" hidden>이 추억 지우기</button>
+  </article>
 </div>
 <!-- 앨범에 사진 붙일 때: 자리·기울기·한 문장 -->
 <div id="place-bar" class="place-bar" hidden>
@@ -1632,16 +1789,19 @@ function openNewAlbum(){
   setTimeout(function(){document.getElementById('album-new-title').focus();},60);
 }
 function closeNewAlbum(){document.getElementById('album-new').hidden=true;}
-function renderSwatches(){
-  var w=document.getElementById('cover-swatches');
+// 표지 색 고르기 (앨범·추억 노트 같이 씀)
+function swatchesInto(w,cur,pick){
   w.innerHTML='';
   Object.keys(ALBUM_COVERS).forEach(function(k){
     var b=document.createElement('button');
-    b.type='button';b.className='swatch'+(k===newCover?' on':'');b.style.setProperty('--c',ALBUM_COVERS[k]);
+    b.type='button';b.className='swatch'+(k===cur?' on':'');b.style.setProperty('--c',ALBUM_COVERS[k]);
     b.title=ALBUM_COVER_NAMES[k]||k;b.setAttribute('aria-label',(ALBUM_COVER_NAMES[k]||k)+' 표지');
-    b.onclick=function(){newCover=k;renderSwatches();};
+    b.onclick=function(){pick(k);};
     w.appendChild(b);
   });
+}
+function renderSwatches(){
+  swatchesInto(document.getElementById('cover-swatches'),newCover,function(k){newCover=k;renderSwatches();});
   updateAlbumPreview();
 }
 // 고른 색 + 입력한 이름으로 책장에 꽂힐 모습 미리보기
@@ -1676,6 +1836,256 @@ async function deleteAlbum(){
   openAlbum=null;albumPhotos=[];hideAlbumView();
   try{await loadAlbums();}catch(e){console.error(e);}
 }
+
+// ===== 추억 (노트 → 추억 하나 = 사진 여러 장 + 글) =====
+// notebooks 표 = 표지(이름·색)가 있는 노트. memories 표 = 추억 하나 (photos: 사진 경로 배열, 첫 장이 대표, body: 글)
+var notebooks=[],noteCounts={},openNote=null,noteMemos=[];
+async function loadNotebooks(){
+  if(!sb||!me||!couple){notebooks=[];noteCounts={};renderNoteShelf();if(openNote)closeNote(true);return;}
+  var qs=await Promise.all([
+    sb.from('notebooks').select('id,title,cover,created_at').eq('couple_id',couple.id).order('created_at'),
+    sb.from('memories').select('notebook_id').eq('couple_id',couple.id)
+  ]);
+  if(qs[0].error) throw qs[0].error;
+  if(qs[1].error) throw qs[1].error;
+  var counts={};
+  qs[1].data.forEach(function(m){counts[m.notebook_id]=(counts[m.notebook_id]||0)+1;});
+  notebooks=qs[0].data;noteCounts=counts;
+  renderNoteShelf();
+  if(openNote){
+    var still=notebooks.filter(function(n){return n.id===openNote.id;})[0];
+    if(still){openNote=still;await loadNoteMemos();} else closeNote(true);
+  }
+}
+function renderNoteShelf(){
+  var shelf=document.getElementById('note-shelf');
+  shelf.innerHTML='';
+  document.getElementById('note-empty').hidden=notebooks.length>0;
+  notebooks.forEach(function(n){
+    var b=document.createElement('button');
+    b.type='button';b.className='note-item';b.style.setProperty('--c',ALBUM_COVERS[n.cover]||ALBUM_COVERS.rose);
+    b.innerHTML='<span class="note-label"></span><span class="note-count"></span>';
+    b.querySelector('.note-label').textContent=n.title;
+    var c=noteCounts[n.id]||0;
+    b.querySelector('.note-count').textContent=c?'추억 '+c+'개':'비어 있음';
+    b.onclick=function(){openNoteBook(n);};
+    shelf.appendChild(b);
+  });
+}
+// 노트 열고 닫기 (촤라락)
+async function openNoteBook(n){
+  if(flipping) return;
+  openNote=n;
+  try{await loadNoteMemos();}catch(e){console.error('memories:',e);}
+  riffle(1,{content:true,mid:showNoteView});
+}
+function showNoteView(){
+  document.getElementById('note-shelf-panel').hidden=true;
+  document.getElementById('note-view').hidden=false;
+  document.getElementById('note-view-title').textContent=openNote?openNote.title:'';
+  document.getElementById('header-chapter').textContent='추억 · '+(openNote?openNote.title:'');
+}
+function hideNoteView(){
+  document.getElementById('note-view').hidden=true;
+  document.getElementById('note-shelf-panel').hidden=false;
+  if(currentTab==='memory') document.getElementById('header-chapter').textContent='추억';
+}
+function closeNote(silent){
+  openNote=null;noteMemos=[];
+  if(silent||document.getElementById('note-view').hidden){hideNoteView();return;}
+  riffle(-1,{content:true,mid:hideNoteView});
+}
+// 노트 안: 추억마다 대표 사진(첫 장) 폴라로이드. 나머지 사진 주소는 열어 볼 때 받음
+async function loadNoteMemos(){
+  if(!sb||!couple||!openNote){noteMemos=[];renderMemos();return;}
+  var id=openNote.id;
+  var r=await sb.from('memories').select('id,author_id,photos,body,created_at').eq('notebook_id',id).order('created_at');
+  if(r.error) throw r.error;
+  await signPaths(r.data.map(function(m){return m.photos[0];}));
+  if(!openNote||openNote.id!==id) return;   // 그사이 다른 노트로 바뀜
+  noteMemos=r.data;
+  document.getElementById('note-view-title').textContent=openNote.title;
+  renderMemos();
+}
+function memoDate(iso){var d=new Date(iso);return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0');}
+function renderMemos(){
+  var grid=document.getElementById('memo-grid');
+  grid.innerHTML='';
+  document.getElementById('memo-empty').hidden=noteMemos.length>0;
+  noteMemos.forEach(function(m){
+    var b=document.createElement('button');
+    b.type='button';b.className='memo-pola';
+    b.innerHTML='<img alt=""><span class="memo-pola-date"></span>';
+    var u=(photoUrlCache[m.photos[0]]||{}).url;
+    if(u) b.querySelector('img').src=u;
+    b.querySelector('.memo-pola-date').textContent=memoDate(m.created_at);
+    if(m.photos.length>1){var n=document.createElement('span');n.className='memo-pola-n';n.textContent=m.photos.length+'장';b.appendChild(n);}
+    b.setAttribute('aria-label',nickOf(m.author_id)+'의 추억 '+memoDate(m.created_at));
+    b.onclick=function(){openMemoView(m,b);};
+    grid.appendChild(b);
+  });
+}
+
+// --- 새 노트 ---
+var noteCover='rose';
+function openNewNote(){
+  if(!me||!couple) return;
+  document.getElementById('note-new').hidden=false;
+  document.getElementById('note-new-title').value='';
+  document.getElementById('note-new-msg').textContent='';
+  renderNoteSwatches();
+  setTimeout(function(){document.getElementById('note-new-title').focus();},60);
+}
+function closeNewNote(){document.getElementById('note-new').hidden=true;}
+function renderNoteSwatches(){
+  swatchesInto(document.getElementById('note-swatches'),noteCover,function(k){noteCover=k;renderNoteSwatches();});
+  updateNotePreview();
+}
+function updateNotePreview(){
+  document.getElementById('note-preview').style.setProperty('--c',ALBUM_COVERS[noteCover]);
+  var t=(document.getElementById('note-new-title').value||'').trim(),l=document.getElementById('note-preview-label');
+  l.textContent=t||'노트 이름';l.classList.toggle('placeholder',!t);
+}
+document.getElementById('note-new-title').addEventListener('input',updateNotePreview);
+document.getElementById('note-new').addEventListener('click',function(e){if(e.target===this) closeNewNote();});
+document.getElementById('note-new-form').addEventListener('submit',async function(e){
+  e.preventDefault();
+  if(!sb||!me||!couple) return;
+  var title=document.getElementById('note-new-title').value.trim().slice(0,30);
+  if(!title) return;
+  var r=await sb.from('notebooks').insert({couple_id:couple.id,title:title,cover:noteCover});
+  if(r.error){document.getElementById('note-new-msg').textContent='만들지 못했어요. 다시 해주세요.';console.error(r.error);return;}
+  closeNewNote();
+  try{await loadNotebooks();}catch(err){console.error(err);}
+});
+
+// --- 추억 쓰기 ---
+var MEMO_MAX_PHOTOS=10;
+var memoDraft=[];   // [{blob, type, ext, url}] 고른 순서대로, 첫 장이 대표
+function memoDirty(){return memoDraft.length>0||!!document.getElementById('memo-body').value.trim();}
+function openMemoEditor(){
+  if(!me||!couple||!openNote) return;
+  clearMemoDraft();
+  document.getElementById('memo-body').value='';
+  setMemoMsg('');
+  document.getElementById('memo-editor').hidden=false;
+}
+function clearMemoDraft(){memoDraft.forEach(function(d){URL.revokeObjectURL(d.url);});memoDraft=[];renderMemoThumbs();}
+async function closeMemoEditor(){
+  if(memoSaving) return;
+  if(memoDirty()&&!await askConfirm('쓰던 사진과 글은 저장되지 않아요.','그만 쓸까요?')) return;
+  document.getElementById('memo-editor').hidden=true;
+  clearMemoDraft();
+}
+function setMemoMsg(t){document.getElementById('memo-edit-msg').textContent=t||'';}
+function renderMemoThumbs(){
+  var box=document.getElementById('memo-thumbs');
+  box.innerHTML='';
+  memoDraft.forEach(function(d,i){
+    var f=document.createElement('figure');
+    f.className='memo-thumb';
+    f.innerHTML='<img alt=""><figcaption></figcaption><button type="button" class="day-del" aria-label="이 사진 빼기">✕</button>';
+    f.querySelector('img').src=d.url;
+    f.querySelector('figcaption').textContent=i===0?'대표 사진':'';
+    f.querySelector('button').onclick=function(){URL.revokeObjectURL(d.url);memoDraft.splice(memoDraft.indexOf(d),1);renderMemoThumbs();};
+    box.appendChild(f);
+  });
+  document.getElementById('memo-add-photo').hidden=memoDraft.length>=MEMO_MAX_PHOTOS;
+}
+document.getElementById('memo-file').addEventListener('change',async function(){
+  var files=Array.prototype.slice.call(this.files||[]);
+  this.value='';
+  setMemoMsg('');
+  var room=MEMO_MAX_PHOTOS-memoDraft.length,skipped=0;
+  if(files.length>room){setMemoMsg('사진은 '+MEMO_MAX_PHOTOS+'장까지 넣을 수 있어요.');files=files.slice(0,room);}
+  for(var i=0;i<files.length;i++){
+    var file=files[i],blob=await compressImage(file),type='image/jpeg',ext='jpg';
+    if(!blob){   // 브라우저가 못 읽는 형식은 원본 그대로 (10MB 까지)
+      if(file.size>10*1024*1024){skipped++;continue;}
+      blob=file;type=file.type||'image/jpeg';ext=(file.name.split('.').pop()||'jpg').toLowerCase();
+    }
+    memoDraft.push({blob:blob,type:type,ext:ext,url:URL.createObjectURL(blob)});
+  }
+  if(skipped) setMemoMsg(skipped+'장은 10MB가 넘어서 뺐어요.');
+  renderMemoThumbs();
+});
+var memoSaving=false;
+document.getElementById('memo-save').addEventListener('click',async function(){
+  if(memoSaving||!sb||!me||!couple||!openNote) return;
+  if(!memoDraft.length){setMemoMsg('사진을 한 장 이상 넣어 주세요.');return;}
+  var btn=this,note=openNote,body=document.getElementById('memo-body').value.trim().slice(0,2000),paths=[];
+  memoSaving=true;btn.disabled=true;setMemoMsg('');
+  try{
+    for(var i=0;i<memoDraft.length;i++){
+      btn.textContent='올리는 중… ('+(i+1)+'/'+memoDraft.length+')';
+      var d=memoDraft[i],path=couple.id+'/memo_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'.'+d.ext;
+      var up=await sb.storage.from('photos').upload(path,d.blob,{contentType:d.type,upsert:false});
+      if(up.error) throw up.error;
+      paths.push(path);
+    }
+    var ins=await sb.from('memories').insert({couple_id:couple.id,notebook_id:note.id,photos:paths,body:body});
+    if(ins.error) throw ins.error;
+    document.getElementById('memo-editor').hidden=true;
+    clearMemoDraft();
+    await loadNotebooks();
+  }catch(err){
+    console.error('memory save:',err);
+    if(paths.length) sb.storage.from('photos').remove(paths).then(function(r){if(r.error)console.error('remove files:',r.error);});   // 반쯤 올라간 사진은 치움
+    setMemoMsg('저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+  }finally{memoSaving=false;btn.disabled=false;btn.textContent='저장하기';}
+});
+document.getElementById('memo-editor').addEventListener('click',function(e){if(e.target===this) closeMemoEditor();});
+
+// --- 추억 보기: 사진은 왼쪽으로 빠지고, 글은 오른쪽 종이에 ---
+var viewingMemo=null;
+async function openMemoView(m,from){
+  viewingMemo=m;
+  try{await signPaths(m.photos);}catch(e){console.error('photos:',e);}
+  if(viewingMemo!==m) return;
+  var box=document.getElementById('memo-view-photos');
+  box.innerHTML='';
+  m.photos.forEach(function(p){
+    var u=(photoUrlCache[p]||{}).url;
+    if(!u) return;
+    var img=document.createElement('img');img.src=u;img.alt='';
+    box.appendChild(img);
+  });
+  document.getElementById('memo-view-meta').textContent=nickOf(m.author_id)+' · '+memoDate(m.created_at);
+  document.getElementById('memo-view-body').textContent=m.body||'';
+  document.getElementById('memo-view-del').hidden=!(me&&m.author_id===me.id);
+  var v=document.getElementById('memo-view');
+  v.hidden=false;box.scrollTop=box.scrollLeft=0;document.getElementById('memo-view-paper').scrollTop=0;
+  if(!canAnimate()) return;
+  // 누른 폴라로이드 자리에서 사진 묶음이 왼쪽(좁은 화면은 위쪽) 제자리로 빠지고, 종이가 뒤따라 들어옴
+  var r=from&&from.getBoundingClientRect(),b=box.getBoundingClientRect();
+  var dx=r?(r.left+r.width/2)-(b.left+b.width/2):60,dy=r?(r.top+r.height/2)-(b.top+b.height/2):0;
+  var ease='cubic-bezier(.22,.61,.36,1)';
+  box.animate([{transform:'translate('+dx+'px,'+dy+'px) scale(.45)',opacity:0},{transform:'none',opacity:1}],{duration:460,easing:ease});
+  var narrow=window.matchMedia('(max-width:640px)').matches;
+  document.getElementById('memo-view-paper').animate([{transform:narrow?'translateY(28px)':'translateX(36px)',opacity:0},{transform:'none',opacity:1}],{duration:420,delay:140,easing:ease,fill:'backwards'});
+  v.animate([{opacity:0},{opacity:1}],{duration:220});
+}
+function closeMemoView(){
+  viewingMemo=null;
+  var v=document.getElementById('memo-view');
+  v.hidden=true;
+  document.getElementById('memo-view-photos').innerHTML='';
+}
+document.getElementById('memo-view').addEventListener('click',function(e){
+  if(e.target===this||e.target.id==='memo-view-photos') closeMemoView();   // 사진·종이 밖 빈 곳
+});
+document.getElementById('memo-view-del').addEventListener('click',async function(){
+  var m=viewingMemo;
+  if(!m||!sb||!me||m.author_id!==me.id) return;
+  if(!await askConfirm('사진 '+m.photos.length+'장과 글이 같이 지워지고, 되돌릴 수 없어.','이 추억을 지울까?')) return;
+  var d=await sb.from('memories').delete().eq('id',m.id);
+  if(d.error){alert('지우지 못했어요. 다시 해주세요.');return;}
+  // 기록을 먼저 지우고 파일을 치움 (파일 지우기가 실패해도 탈퇴할 때 내 파일로 다시 지워짐)
+  sb.storage.from('photos').remove(m.photos).then(function(r){if(r.error)console.error('remove files:',r.error);});
+  m.photos.forEach(function(p){delete photoUrlCache[p];});
+  closeMemoView();
+  try{await loadNotebooks();}catch(e){console.error(e);}
+});
 
 // ===== 대화 (짝꿍과 실시간 채팅) =====
 // 다른 페이지는 당겨서 새로고침이지만, 대화만은 짝꿍이 보낸 메시지가 바로 뜨도록 실시간으로 받음
@@ -1843,7 +2253,7 @@ async function pushForget(){
 }
 
 // ===== 탭 =====
-var PAGE_ORDER=['calendar','album','chat'];
+var PAGE_ORDER=['calendar','album','chat','memory'];
 var currentTab='calendar';
 
 function showTab(name){
@@ -1961,20 +2371,22 @@ function isCoverShown(){return !document.getElementById('cover').classList.conta
 function goNext(){
   if(flipping) return;
   if(isCoverShown()){openBook();return;}
-  if(currentTab==='album'&&openAlbum) return;   // 앨범 안에서는 더 넘어갈 곳이 없음
+  if((currentTab==='album'&&openAlbum)||(currentTab==='memory'&&openNote)) return;   // 앨범·노트 안에서는 더 넘어갈 곳이 없음
   var i=PAGE_ORDER.indexOf(currentTab);
   if(i<PAGE_ORDER.length-1) flipTo(PAGE_ORDER[i+1]);
 }
 function goPrev(){
   if(flipping||isCoverShown()) return;
   if(currentTab==='album'&&openAlbum){closeAlbum();return;}   // 앨범 안에서 왼쪽 → 책장으로
+  if(currentTab==='memory'&&openNote){closeNote();return;}
   var i=PAGE_ORDER.indexOf(currentTab);
   if(i>0) flipTo(PAGE_ORDER[i-1]);
   else closeBook();
 }
-var TAP_IGNORE='button,input,textarea,select,a,label,[onclick],.bookmark,.cal-grid,.day-sheet,.photo-view,.album-panel,.chat,.place-bar';
+var TAP_IGNORE='button,input,textarea,select,a,label,[onclick],.bookmark,.cal-grid,.day-sheet,.photo-view,.album-panel,.chat,.place-bar,.memo-editor,.memo-view';
 function isGateShown(){return !document.getElementById('gate').hidden;}
-function isOverlayShown(){return !document.getElementById('day-sheet').hidden||!document.getElementById('photo-view').hidden||!document.getElementById('album-new').hidden||!document.getElementById('ask').hidden||!document.getElementById('push-ask').hidden||!!placing;}
+function isOverlayShown(){return !document.getElementById('day-sheet').hidden||!document.getElementById('photo-view').hidden||!document.getElementById('album-new').hidden||
+  !document.getElementById('note-new').hidden||!document.getElementById('memo-editor').hidden||!document.getElementById('memo-view').hidden||!document.getElementById('ask').hidden||!document.getElementById('push-ask').hidden||!!placing;}
 document.addEventListener('click',function(e){
   if(isCoverShown()||isGateShown()||isOverlayShown()||e.target.closest('#cover')) return;
   if(e.target.closest(TAP_IGNORE)) return;
@@ -1990,6 +2402,9 @@ document.addEventListener('keydown',function(e){
     else if(!document.getElementById('photo-view').hidden) closePhotoView();
     else if(!document.getElementById('day-sheet').hidden) closeDay();
     else if(!document.getElementById('album-new').hidden) closeNewAlbum();
+    else if(!document.getElementById('memo-view').hidden) closeMemoView();
+    else if(!document.getElementById('memo-editor').hidden) closeMemoEditor();
+    else if(!document.getElementById('note-new').hidden) closeNewNote();
     else if(placing) cancelPlacing();
     return;
   }
@@ -2189,6 +2604,7 @@ async function refreshSession(session){
     if(me) await loadCouple(); else {couple=null;partner=null;myProfile=null;}
     await loadMonthPhotos();
     await loadAlbums();
+    await loadNotebooks();
     await loadChat();
     pushSync();   // 기다리지 않음: 알림 등록이 늦거나 실패해도 다이어리는 바로 열림
     maybeAskPush();
@@ -2334,6 +2750,7 @@ async function refreshFromServer(){
     await loadCouple();
     await loadMonthPhotos();
     await loadAlbums();
+    await loadNotebooks();
     await loadChat();   // 화면을 꺼 둔 사이에 온 메시지도 여기서 다시 받아옴
     renderGate();
     return true;

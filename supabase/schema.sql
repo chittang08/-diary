@@ -118,6 +118,28 @@ create table public.messages (
   body        text not null check (char_length(body) <= 1000 and length(trim(body)) > 0),
   created_at  timestamptz not null default now()
 );
+
+-- 추억 노트: 표지(이름·색)가 있는 노트. 둘이 같이 만들고 봄
+create table public.notebooks (
+  id          uuid primary key default gen_random_uuid(),
+  couple_id   uuid not null references public.couples(id) on delete cascade,
+  title       text not null check (char_length(trim(title)) between 1 and 30),
+  cover       text not null default 'rose' check (cover in ('rose','cherry','coral','butter','sage','mint','sky','navy','lilac','pink','cocoa','plum')),
+  created_by  uuid default auth.uid() references auth.users(id) on delete set null,   -- 만든 사람이 탈퇴해도 노트는 남김
+  created_at  timestamptz not null default now()
+);
+-- 추억 하나 = 사진 여러 장(첫 장이 대표) + 글
+create table public.memories (
+  id           uuid primary key default gen_random_uuid(),
+  couple_id    uuid not null references public.couples(id) on delete cascade,
+  notebook_id  uuid not null references public.notebooks(id) on delete cascade,
+  author_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  photos       text[] not null check (cardinality(photos) between 1 and 10),   -- photos 버킷 경로
+  body         text not null default '' check (char_length(body) <= 2000),
+  created_at   timestamptz not null default now()
+);
+create index notebooks_couple_idx on public.notebooks (couple_id);
+create index memories_notebook_idx on public.memories (notebook_id, created_at);
 create index messages_couple_time_idx on public.messages (couple_id, created_at desc);
 
 create table public.push_subscriptions (
@@ -394,6 +416,9 @@ grant update (nickname)                    on public.profiles           to authe
 grant update (content, mood)               on public.entries            to authenticated;
 grant update (caption, entry_id, pos_x, pos_y, rot) on public.photos to authenticated;   -- taken_on 은 못 바꿈 (오늘로 올린 뒤 지난 빈 날로 옮겨 잠금을 피하지 못하게)
 grant update (title, cover, sort)          on public.albums             to authenticated;
+revoke all on public.notebooks, public.memories from anon;
+revoke truncate, trigger, references, update on public.notebooks, public.memories from authenticated;   -- 추억 노트·추억은 아직 고치기 없음
+revoke delete on public.notebooks from authenticated;
 grant update (name, sort)                  on public.routines           to authenticated;
 grant update (p256dh, auth)                on public.push_subscriptions to authenticated;
 
@@ -437,6 +462,8 @@ alter table public.routines             enable row level security;
 alter table public.routine_checks       enable row level security;
 alter table public.push_subscriptions   enable row level security;
 alter table public.albums               enable row level security;
+alter table public.notebooks            enable row level security;
+alter table public.memories             enable row level security;
 alter table public.messages             enable row level security;
 alter table public.couple_join_attempts enable row level security;   -- 규칙 없음 = 함수 말고는 아무도 못 봄
 alter table public.push_keys            enable row level security;   -- 규칙 없음 = 서버 함수 말고는 아무도 못 봄
@@ -512,6 +539,30 @@ create policy "albums: 커플이 수정" on public.albums
   using (couple_id = public.my_couple_id()) with check (couple_id = public.my_couple_id());
 create policy "albums: 커플이 삭제" on public.albums
   for delete to authenticated using (couple_id = public.my_couple_id());
+
+-- notebooks / memories: 노트는 둘이 만들고 봄. 추억은 쓴 사람만 지움
+create policy "notebooks: 커플이 보기" on public.notebooks
+  for select to authenticated using (couple_id = public.my_couple_id());
+create policy "notebooks: 커플이 만들기" on public.notebooks
+  for insert to authenticated
+  with check (couple_id = public.my_couple_id() and created_by = auth.uid());
+create policy "memories: 커플이 보기" on public.memories
+  for select to authenticated using (couple_id = public.my_couple_id());
+create policy "memories: 내가 쓰기" on public.memories
+  for insert to authenticated
+  with check (
+    couple_id = public.my_couple_id() and author_id = auth.uid()
+    and exists (select 1 from public.notebooks n where n.id = notebook_id and n.couple_id = public.my_couple_id())
+    -- 사진은 우리 커플 폴더에 내가 올린 파일만 (탈퇴할 때 내 파일과 함께 지워지게)
+    and not exists (
+      select 1 from unnest(photos) as p(path)
+      where not exists (
+        select 1 from storage.objects o
+        where o.bucket_id = 'photos' and o.name = p.path and o.owner = auth.uid()
+          and (storage.foldername(o.name))[1] = public.my_couple_id()::text))
+  );
+create policy "memories: 내 추억 지우기" on public.memories
+  for delete to authenticated using (author_id = auth.uid() and couple_id = public.my_couple_id());
 
 -- messages: 둘 다 보기, 보내기는 자기 이름으로만
 create policy "messages: 커플이 보기" on public.messages
