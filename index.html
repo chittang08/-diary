@@ -19,7 +19,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
 <style>
 @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
-@import url('https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Gamja+Flower&display=swap');   /* 손글씨: 개구(Gaegu)는 '않아·없어·삶'처럼 겹받침 글자를 작게 찌그러뜨려서 바꿈 */
 *{box-sizing:border-box;margin:0;padding:0;}
 :root{
   --ink:#2E2925;--ink2:#6E6259;--ink3:#A89C8E;
@@ -30,7 +30,7 @@
   --cover:#BC5E6B;--cover-ink:#8E3F49;
   --tab1:#F6C9D2;--tab2:#F6E3B4;--tab3:#CDE1F0;--tab4:#D7E7C8;
   --memo-view-dim:.4;   /* 추억 보기 화면 뒤 검정의 진하기 (0~1). 사용자와 보면서 올려 보기로 함 */--rose:#BF6E7E;--rose-deep:#A15A66;
-  --hand:'Gaegu','Pretendard Variable',system-ui,sans-serif;
+  --hand:'Gamja Flower','Pretendard Variable',system-ui,sans-serif;
   --body:'Pretendard Variable','Pretendard',-apple-system,'Apple SD Gothic Neo',sans-serif;
   --grain-paper:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .24 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
   --grain-desk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.62' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .38 0 0 0 0 .29 0 0 0 0 .18 0 0 0 .085 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23d)'/%3E%3C/svg%3E");
@@ -465,8 +465,8 @@ body.cover-on{overflow:hidden;}
 .place-actions{justify-content:flex-end;}
 .place-actions .gate-btn{width:auto;margin:0;padding:8px 16px;font-size:16px;}
 .gate-btn.danger{color:var(--red);border-color:rgba(190,78,67,.5);margin-right:auto;}
-#album-new-form,#note-new-form{display:flex;flex-direction:column;}
-#album-new-form input[type=text],#note-new-form input[type=text]{font-size:16px;}
+#album-new-form{display:flex;flex-direction:column;}
+#album-new-form input[type=text]{font-size:16px;}
 .cover-swatches{display:flex;gap:8px;margin:14px 0 12px;flex-wrap:wrap;}
 .swatch{position:relative;width:28px;height:38px;padding:0;border:2px solid rgba(0,0,0,0);border-radius:1px 5px 5px 1px;
   background:linear-gradient(90deg,rgba(0,0,0,.3) 0,rgba(0,0,0,.07) 20%,rgba(0,0,0,0) 34%),var(--c);
@@ -502,8 +502,22 @@ body.cover-on{overflow:hidden;}
   box-shadow:0 1px 2px rgba(60,40,30,.25);transform:rotate(-1.5deg);}
 .note-label.placeholder{color:rgba(75,51,46,.4);}
 .note-count{position:absolute;left:14%;right:0;bottom:8%;text-align:center;font-family:var(--hand);font-size:12px;color:rgba(255,246,236,.92);letter-spacing:.06em;}
-.album-preview .note-item{width:92px;flex:none;cursor:default;margin-left:10px;}
-.album-preview .note-item:hover{transform:none;}
+.note-item.light .note-count{color:rgba(75,51,46,.55);}   /* 흰 표지 */
+/* 새 노트 창: 줄 없는 종이에 이름 한 줄 + 표지 고르기 + 만들기 */
+.note-new-card{width:min(400px,100%);padding:26px 24px 22px;background:var(--grain-paper),linear-gradient(180deg,#FFFCF4,#FBF4E4);}
+.nn-label{display:block;margin:22px 0 6px;font-family:var(--hand);font-size:15px;color:var(--ink3);letter-spacing:.04em;}
+.nn-name{display:block;width:100%;padding:2px 2px 6px;border:none;border-bottom:1.5px solid rgba(94,74,54,.28);border-radius:0;background:none;outline:none;
+  font-family:var(--hand);font-size:25px;color:var(--ink);transition:border-color .2s;}
+.nn-name:focus{border-bottom-color:var(--ink);}
+.nn-name::placeholder{color:rgba(168,156,142,.65);}
+.nn-covers{display:flex;gap:10px;}
+.nn-cover{display:flex;align-items:center;gap:8px;padding:7px 16px 7px 9px;border:1.4px solid rgba(94,74,54,.2);border-radius:999px;background:rgba(255,255,255,.45);
+  font-family:var(--hand);font-size:17px;color:var(--ink2);transition:border-color .15s,background .15s,color .15s;}
+.nn-cover i{width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.16);}
+.nn-cover:hover{border-color:rgba(94,74,54,.42);}
+.nn-cover[aria-checked="true"]{border-color:var(--ink);background:#FFFDF7;color:var(--ink);}
+.nn-make{display:block;margin:30px auto 0;}
+.nn-make:disabled{cursor:default;}
 .memo-plus{width:40px;height:40px;flex:none;border:1.5px dashed rgba(94,74,54,.42);border-radius:50%;background:rgba(255,253,245,.75);padding:0;
   font-family:var(--hand);font-size:28px;line-height:1;color:var(--rose-deep);transition:transform .2s,background .18s,border-color .18s;}
 .memo-plus:hover{background:#FFFCF3;border-color:rgba(191,110,126,.6);transform:rotate(90deg);}
@@ -517,7 +531,7 @@ body.cover-on{overflow:hidden;}
 .memo-pola-date{display:block;padding:7px 2px 10px;font-family:var(--hand);font-size:14px;color:var(--ink2);text-align:center;}
 .memo-pola-n{position:absolute;top:10%;right:10%;font-family:var(--hand);font-size:11.5px;color:var(--ink2);background:rgba(255,253,245,.92);border-radius:999px;padding:1px 7px;}
 /* 쓰기 창: 왼쪽 사진, 오른쪽 글, 그 아래 한 칸(노트 한 줄) 띄워서 배경 없는 저장하기 */
-.memo-editor{position:fixed;inset:0;z-index:7000;display:flex;flex-direction:column;align-items:center;padding:24px 16px;background:rgba(46,41,37,.38);overflow-y:auto;}
+.memo-editor{position:fixed;inset:0;z-index:7000;display:flex;flex-direction:column;align-items:center;padding:60px 16px 24px;background:rgba(46,41,37,.38);overflow-y:auto;}
 .memo-edit-panes{display:flex;gap:18px;width:min(820px,100%);margin-top:auto;}
 .memo-pane{position:relative;flex:1;min-width:0;height:min(62vh,480px);border-radius:6px;box-shadow:0 0 0 1px rgba(94,74,54,.12),0 30px 60px -30px rgba(40,25,15,.7);}
 .memo-photos-pane{display:flex;flex-direction:column;gap:14px;padding:16px;overflow-y:auto;background:var(--grain-paper),linear-gradient(180deg,#FFFCF4,#FBF4E4);}
@@ -535,7 +549,7 @@ body.cover-on{overflow:hidden;}
 .memo-add-photo[hidden]{display:none;}
 .memo-text-pane{overflow:hidden;background:var(--grain-paper),linear-gradient(90deg,rgba(94,74,54,.06),rgba(94,74,54,0) 8%),linear-gradient(180deg,#FFFDF6,#FBF5E6);}
 .memo-text-pane textarea{display:block;width:100%;height:100%;resize:none;border:none;border-radius:0;outline:none;padding:10px 20px 20px 24px;
-  background:var(--rule) 0 0/100% 29px local;font-family:var(--hand);font-size:19px;line-height:29px;color:var(--ink);}
+  background:var(--rule) 0 10px/100% 29px local;font-family:var(--hand);font-size:19px;line-height:29px;color:var(--ink);}   /* 줄을 위 여백(10px)만큼 내려서 글자가 줄 위에 앉게 */
 .memo-text-pane textarea::placeholder{color:var(--ink3);}
 .memo-edit-actions{display:flex;justify-content:center;margin-top:29px;}
 .memo-save{background:none;border:1.6px solid var(--ink);border-radius:999px;padding:9px 40px;font-family:var(--hand);font-size:21px;font-weight:700;letter-spacing:.04em;
@@ -543,14 +557,14 @@ body.cover-on{overflow:hidden;}
 .memo-save:hover{opacity:1;transform:translateY(-1px);}
 .memo-save:disabled{opacity:.45;cursor:progress;transform:none;}
 .memo-edit-msg{min-height:1.4em;margin:10px 0 auto;font-size:13.5px;font-weight:600;color:#7A231B;text-align:center;}
-.memo-x{position:fixed;top:12px;right:12px;z-index:2;width:38px;height:38px;border:none;border-radius:50%;background:rgba(255,253,245,.85);color:var(--ink2);font-size:16px;
+.memo-x{position:fixed;top:12px;left:12px;z-index:2;   /* 오른쪽 위는 컴퓨터용 앱의 창 버튼(•••) 자리 */width:38px;height:38px;border:none;border-radius:50%;background:rgba(255,253,245,.85);color:var(--ink2);font-size:16px;
   box-shadow:0 4px 10px -4px rgba(0,0,0,.4);}
 .memo-x:hover{color:var(--rose-deep);background:#FFFCF3;}
 /* 보기 화면: 사진은 왼쪽(검은 반투명 위), 글은 오른쪽 종이에 */
-.memo-view{position:fixed;inset:0;z-index:7400;display:flex;align-items:stretch;justify-content:center;gap:24px;padding:28px;background:rgba(0,0,0,var(--memo-view-dim));}
+.memo-view{position:fixed;inset:0;z-index:7400;display:flex;align-items:stretch;justify-content:center;gap:24px;padding:62px 28px 28px;background:rgba(0,0,0,var(--memo-view-dim));}   /* 위 62px: 왼쪽 위 ✕ 가 사진을 가리지 않게 */
 .memo-view-photos{flex:1.25 1 0;min-width:0;max-width:640px;display:flex;flex-direction:column;align-items:center;gap:16px;overflow-y:auto;padding:4px 2px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent;}
-.memo-view-photos img{display:block;max-width:100%;max-height:calc(100vh - 72px);border-radius:3px;background:#111;box-shadow:0 20px 50px rgba(0,0,0,.5);}
-.memo-view-paper{position:relative;flex:1 1 0;min-width:0;max-width:440px;align-self:center;max-height:calc(100vh - 56px);overflow-y:auto;padding:24px 22px 20px 28px;border-radius:4px;
+.memo-view-photos img{display:block;max-width:100%;max-height:calc(100vh - 100px);border-radius:3px;background:#111;box-shadow:0 20px 50px rgba(0,0,0,.5);}
+.memo-view-paper{position:relative;flex:1 1 0;min-width:0;max-width:440px;align-self:center;max-height:calc(100vh - 100px);overflow-y:auto;padding:29px 22px 20px 28px;border-radius:4px;
   background:var(--grain-paper),var(--rule-soft),linear-gradient(180deg,#FFFCF4,#FBF4E4);background-attachment:local;
   box-shadow:0 0 0 1px rgba(94,74,54,.12),0 30px 60px -30px rgba(0,0,0,.7);}
 .memo-view-meta{font-family:var(--hand);font-size:15px;line-height:29px;color:var(--ink2);}
@@ -670,7 +684,8 @@ html,body{overscroll-behavior-y:contain;}
 /* 책을 숨길 땐 opacity 로: visibility 는 안쪽의 .page.active{visibility:visible} 이 이겨서 캘린더가 그대로 보임 */
 .float body:has(#gate:not([hidden]))>.container{opacity:0;pointer-events:none;}   /* 로그인 화면이 뜨면 뒤의 빈 책은 숨김 (가려 줄 배경이 없으니) */
 .float body.cover-on>.container{opacity:0;pointer-events:none;transition:opacity 0s .9s;}   /* 표지가 덮여 있을 땐 속지의 스프링·책갈피가 표지 옆으로 비치지 않게 (덮이는 동안은 보이다가 다 덮이면 숨김) */
-.float .day-sheet,.float .photo-view{inset:10px 50px 44px 24px;border-radius:3px 10px 10px 3px;}   /* 어둡게 깔리는 막은 책 크기로만 */
+.float .day-sheet,.float .photo-view,.float .memo-editor,.float .memo-view{inset:10px 50px 44px 24px;border-radius:3px 10px 10px 3px;}   /* 어둡게 깔리는 막은 책 크기로만 */
+.float .memo-x{top:22px;left:36px;}   /* 책 안쪽 왼쪽 위 */
 .float .place-bar{bottom:58px;}
 .float .chat-toast{right:62px;bottom:56px;}
 .float .chat-bell{display:none;}   /* 이 프로그램 안에서는 푸시 알림을 못 받음 */
@@ -925,20 +940,17 @@ else if(new URLSearchParams(location.search).has('shell')){
     <div class="day-msg" id="album-new-msg"></div>
   </div>
 </div>
-<!-- 새 추억 노트: 표지에 적을 이름 + 색 -->
+<!-- 새 추억 노트: 표지에 적을 이름 + 표지 색 -->
 <div id="note-new" class="day-sheet" hidden>
-  <div class="day-card" role="dialog" aria-labelledby="note-new-h">
+  <div class="day-card note-new-card" role="dialog" aria-labelledby="note-new-h">
     <button type="button" class="day-close" onclick="closeNewNote()" aria-label="닫기">✕</button>
     <div class="day-title" id="note-new-h">새 노트</div>
-    <div class="day-sub">표지에 적을 이름을 쓰고 색을 골라 주세요</div>
     <form id="note-new-form">
-      <input id="note-new-title" type="text" maxlength="30" placeholder="노트 이름 (예: 우리의 첫 여행)" required autocomplete="off">
-      <div class="cover-swatches" id="note-swatches"></div>
-      <div class="album-preview">
-        <div class="note-item" id="note-preview" aria-hidden="true"><span class="note-label" id="note-preview-label"></span><span class="note-count">새 노트</span></div>
-        <div class="album-preview-text">표지에 이렇게 적혀요</div>
-      </div>
-      <button type="submit" class="gate-btn">만들기</button>
+      <label class="nn-label" for="note-new-title">이름</label>
+      <input id="note-new-title" class="nn-name" type="text" maxlength="30" placeholder="우리의 첫 여행" required autocomplete="off" spellcheck="false">
+      <div class="nn-label" id="note-cover-h">표지</div>
+      <div class="nn-covers" id="note-covers" role="radiogroup" aria-labelledby="note-cover-h"></div>
+      <button type="submit" class="memo-save nn-make" id="note-make" disabled>만들기</button>
     </form>
     <div class="day-msg" id="note-new-msg"></div>
   </div>
@@ -955,7 +967,7 @@ else if(new URLSearchParams(location.search).has('shell')){
       </label>
     </div>
     <div class="memo-pane memo-text-pane">
-      <textarea id="memo-body" maxlength="2000" placeholder="이날의 이야기를 적어 보세요" aria-label="추억 글"></textarea>
+      <textarea id="memo-body" maxlength="2000" placeholder="이날의 이야기를 적어 보세요" aria-label="추억 글" spellcheck="false"></textarea>
     </div>
   </div>
   <div class="memo-edit-actions"><button type="button" class="memo-save" id="memo-save">저장하기</button></div>
@@ -1863,7 +1875,8 @@ function renderNoteShelf(){
   document.getElementById('note-empty').hidden=notebooks.length>0;
   notebooks.forEach(function(n){
     var b=document.createElement('button');
-    b.type='button';b.className='note-item';b.style.setProperty('--c',ALBUM_COVERS[n.cover]||ALBUM_COVERS.rose);
+    b.type='button';b.className='note-item'+(n.cover==='white'?' light':'');
+    b.style.setProperty('--c',(NOTE_COVERS[n.cover]||{}).c||ALBUM_COVERS[n.cover]||NOTE_COVERS.white.c);   // 예전 색 노트는 사진첩 색표로
     b.innerHTML='<span class="note-label"></span><span class="note-count"></span>';
     b.querySelector('.note-label').textContent=n.title;
     var c=noteCounts[n.id]||0;
@@ -1927,33 +1940,40 @@ function renderMemos(){
 }
 
 // --- 새 노트 ---
-var noteCover='rose';
+var NOTE_COVERS={white:{c:'#F3EEE5',name:'흰색'},black:{c:'#2D2926',name:'검은색'}};   // 일단 두 가지로만 실험 중 (DB 는 예전 색도 받음)
+var noteCover='white';
 function openNewNote(){
   if(!me||!couple) return;
   document.getElementById('note-new').hidden=false;
   document.getElementById('note-new-title').value='';
   document.getElementById('note-new-msg').textContent='';
-  renderNoteSwatches();
+  document.getElementById('note-make').disabled=true;
+  renderNoteCovers();
   setTimeout(function(){document.getElementById('note-new-title').focus();},60);
 }
 function closeNewNote(){document.getElementById('note-new').hidden=true;}
-function renderNoteSwatches(){
-  swatchesInto(document.getElementById('note-swatches'),noteCover,function(k){noteCover=k;renderNoteSwatches();});
-  updateNotePreview();
+function renderNoteCovers(){
+  var w=document.getElementById('note-covers');
+  w.innerHTML='';
+  Object.keys(NOTE_COVERS).forEach(function(k){
+    var b=document.createElement('button');
+    b.type='button';b.className='nn-cover';b.setAttribute('role','radio');b.setAttribute('aria-checked',String(k===noteCover));
+    b.innerHTML='<i></i>';b.firstChild.style.setProperty('--c',NOTE_COVERS[k].c);
+    b.appendChild(document.createTextNode(NOTE_COVERS[k].name));
+    b.onclick=function(){noteCover=k;renderNoteCovers();};
+    w.appendChild(b);
+  });
 }
-function updateNotePreview(){
-  document.getElementById('note-preview').style.setProperty('--c',ALBUM_COVERS[noteCover]);
-  var t=(document.getElementById('note-new-title').value||'').trim(),l=document.getElementById('note-preview-label');
-  l.textContent=t||'노트 이름';l.classList.toggle('placeholder',!t);
-}
-document.getElementById('note-new-title').addEventListener('input',updateNotePreview);
+document.getElementById('note-new-title').addEventListener('input',function(){document.getElementById('note-make').disabled=!this.value.trim();});
 document.getElementById('note-new').addEventListener('click',function(e){if(e.target===this) closeNewNote();});
 document.getElementById('note-new-form').addEventListener('submit',async function(e){
   e.preventDefault();
   if(!sb||!me||!couple) return;
-  var title=document.getElementById('note-new-title').value.trim().slice(0,30);
-  if(!title) return;
+  var title=document.getElementById('note-new-title').value.trim().slice(0,30),btn=document.getElementById('note-make');
+  if(!title||btn.disabled) return;
+  btn.disabled=true;   // 두 번 눌러 노트가 둘 생기지 않게
   var r=await sb.from('notebooks').insert({couple_id:couple.id,title:title,cover:noteCover});
+  btn.disabled=false;
   if(r.error){document.getElementById('note-new-msg').textContent='만들지 못했어요. 다시 해주세요.';console.error(r.error);return;}
   closeNewNote();
   try{await loadNotebooks();}catch(err){console.error(err);}

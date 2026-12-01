@@ -124,7 +124,7 @@ create table public.notebooks (
   id          uuid primary key default gen_random_uuid(),
   couple_id   uuid not null references public.couples(id) on delete cascade,
   title       text not null check (char_length(trim(title)) between 1 and 30),
-  cover       text not null default 'rose' check (cover in ('rose','cherry','coral','butter','sage','mint','sky','navy','lilac','pink','cocoa','plum')),
+  cover       text not null default 'white' check (cover in ('white','black','rose','cherry','coral','butter','sage','mint','sky','navy','lilac','pink','cocoa','plum')),   -- 지금은 흰색·검은색만 고름. 나머지는 예전에 만든 노트용
   created_by  uuid default auth.uid() references auth.users(id) on delete set null,   -- 만든 사람이 탈퇴해도 노트는 남김
   created_at  timestamptz not null default now()
 );
