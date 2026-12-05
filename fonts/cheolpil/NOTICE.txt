@@ -1,0 +1,9 @@
+나눔손글씨 철필글씨 (Nanum Cheolpil)
+Copyright © 2019 NAVER Corporation. Font created by CLOVA AI OCR Team.
+
+네이버 나눔글꼴 라이선스(SIL Open Font License 1.1)를 따릅니다.
+https://help.naver.com/service/30016/contents/18088
+원본: https://hangeul.naver.com/font
+
+이 폴더의 파일은 웹에서 쓰는 글자만 받도록 원본을 글자 조각으로 나눈 것입니다 (글꼴 모양은 바꾸지 않음).
+글꼴 파일 자체를 유료로 팔 수 없습니다.

@@ -17,9 +17,29 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- 버전 고정 + 무결성 해시: CDN 파일이 바뀌면 브라우저가 실행을 거부함 -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
+<!-- 손글씨 글꼴: 설정 칸에서 고른 것(기본 나눔손글씨 또박또박). 글자 조각으로 나눠서 쓰는 글자만 받음 -->
+<link rel="stylesheet" id="hand-css" href="fonts/ttobak.css">
+<script>
+// [저장 키, CSS family, 이름, 설명]. 그리기 전에 고른 글꼴로 바꿔서 글꼴이 깜빡 바뀌지 않게
+var HAND_FONTS=[
+  ['gyuli','NanumGyuli','나눔손글씨 규리의 일기','가늘고 일기장 느낌'],
+  ['cheolpil','NanumCheolpil','나눔손글씨 철필글씨','제일 가늘고 또박또박'],
+  ['ttobak','NanumTtobak','나눔손글씨 또박또박','작고 단정함'],
+  ['mini','NanumMini','나눔손글씨 미니 손글씨','동글하고 가벼움'],
+  ['gamja','GamjaFlowerSelf','감자꽃','통통하고 귀여움']
+];
+function handFont(key){return HAND_FONTS.filter(function(f){return f[0]===key;})[0];}
+function applyHandFont(key){
+  var f=handFont(key)||handFont('ttobak');
+  document.documentElement.style.setProperty('--hand',"'"+f[1]+"','Pretendard Variable',system-ui,sans-serif");
+  return f[0];
+}
+var handKey='ttobak';
+try{var savedHand=handFont(localStorage.getItem('hand-font'));
+  if(savedHand){handKey=applyHandFont(savedHand[0]);document.getElementById('hand-css').href='fonts/'+handKey+'.css';}}catch(e){}
+</script>
 <style>
 @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
-@import url('fonts/ttobak.css');   /* 손글씨: 나눔손글씨 또박또박 (연필 느낌). 글자 조각으로 나눠서 쓰는 글자만 받음. 다른 후보는 나중에 설정 칸에서 고르게 할 예정 */
 *{box-sizing:border-box;margin:0;padding:0;}
 :root{
   --ink:#2E2925;--ink2:#6E6259;--ink3:#A89C8E;
@@ -28,7 +48,7 @@
   --bg:#FCF6E8;--bg3:#F2E8D5;
   --desk:#E7DBC6;--paper:#FCF6E8;--paper2:#FFFCF3;
   --cover:#BC5E6B;--cover-ink:#8E3F49;
-  --tab1:#F6C9D2;--tab2:#F6E3B4;--tab3:#CDE1F0;--tab4:#D7E7C8;
+  --tab1:#F6C9D2;--tab2:#F6E3B4;--tab3:#CDE1F0;--tab4:#D7E7C8;--tab5:#E4D7EE;
   --memo-view-dim:.4;   /* 추억 보기 화면 뒤 검정의 진하기 (0~1). 사용자와 보면서 올려 보기로 함 */--rose:#BF6E7E;--rose-deep:#A15A66;
   --hand:'NanumTtobak','Pretendard Variable',system-ui,sans-serif;
   --body:'Pretendard Variable','Pretendard',-apple-system,'Apple SD Gothic Neo',sans-serif;
@@ -437,6 +457,23 @@ body.cover-on{overflow:hidden;}
   box-shadow:0 2px 5px -3px rgba(60,40,30,.6);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
 .book-count{position:absolute;left:0;right:0;bottom:9%;font-family:var(--hand);font-size:11.5px;color:rgba(255,246,236,.9);letter-spacing:.06em;}
 .album-empty{text-align:center;font-family:var(--hand);font-size:16px;line-height:1.6;color:var(--ink3);padding:36px 10px;}
+/* ===== 설정: 글꼴 고르기 (줄 노트 카드에 실제 크기로 써 보기. 크기 차이는 글꼴 CSS 의 size-adjust 가 맞춰 줌) ===== */
+.set-h{font-family:var(--hand);font-size:22px;font-weight:700;color:var(--ink);margin:4px 0 2px;}
+.set-sub{font-size:13px;color:var(--ink3);margin-bottom:12px;line-height:1.5;}
+.font-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;}
+.font-card{display:block;width:100%;text-align:left;border:none;color:var(--ink);cursor:pointer;border-radius:6px;padding:12px 16px 14px 22px;
+  background:var(--rule) 0 63px,linear-gradient(180deg,#FFFDF6,#FBF5E6);
+  box-shadow:0 0 0 1px rgba(94,74,54,.12),0 12px 26px -18px rgba(40,25,15,.6);transition:box-shadow .18s,transform .18s;-webkit-tap-highlight-color:transparent;}
+.font-card:hover{transform:translateY(-1px);}
+.font-card[aria-checked="true"]{box-shadow:0 0 0 2px var(--rose-deep),0 12px 26px -18px rgba(40,25,15,.6);}
+.font-card:focus-visible{outline:2px solid var(--ink2);outline-offset:3px;}
+.fc-name{display:flex;align-items:center;gap:6px;height:22px;font-size:13px;font-weight:700;color:var(--rose-deep);}
+.fc-name small{font-size:12px;font-weight:400;color:var(--ink3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.fc-on{font-size:12px;font-weight:700;color:#fff;background:var(--rose-deep);border-radius:99px;padding:1px 8px;visibility:hidden;}
+.font-card[aria-checked="true"] .fc-on{visibility:visible;}
+.fc-text,.fc-t,.fc-b{display:block;}
+.fc-t{font-size:27px;line-height:24px;height:24px;font-weight:700;}
+.fc-b{font-size:20px;line-height:29px;margin-top:5px;min-height:87px;white-space:pre-wrap;word-break:keep-all;}
 .album-canvas{position:relative;min-height:420px;border-radius:6px;}
 .pola-item{position:absolute;padding:7% 7% 0;background:#FFFEFB;border-radius:1px;transform-origin:50% 40%;user-select:none;-webkit-user-select:none;touch-action:none;cursor:zoom-in;
   box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 18px -10px rgba(70,52,36,.7),0 0 0 1px rgba(94,74,54,.1);}
@@ -751,6 +788,7 @@ else if(new URLSearchParams(location.search).has('shell')){
         <button class="bookmark" style="--c:var(--tab2)" onclick="event.stopPropagation();openBook('album')">사진첩</button>
         <button class="bookmark" style="--c:var(--tab3)" onclick="event.stopPropagation();openBook('chat')">대화</button>
         <button class="bookmark" style="--c:var(--tab4)" onclick="event.stopPropagation();openBook('memory')">추억</button>
+        <button class="bookmark" style="--c:var(--tab5)" onclick="event.stopPropagation();openBook('settings')">설정</button>
       </div>
     </div>
   </div>
@@ -767,6 +805,7 @@ else if(new URLSearchParams(location.search).has('shell')){
     <button class="bookmark" data-tab="album" style="--c:var(--tab2)" onclick="flipTo('album')">사진첩</button>
     <button class="bookmark" data-tab="chat" style="--c:var(--tab3)" onclick="flipTo('chat')">대화</button>
     <button class="bookmark" data-tab="memory" style="--c:var(--tab4)" onclick="flipTo('memory')">추억</button>
+    <button class="bookmark" data-tab="settings" style="--c:var(--tab5)" onclick="flipTo('settings')">설정</button>
   </nav>
   <div class="paper">
   <div class="header">
@@ -876,8 +915,20 @@ else if(new URLSearchParams(location.search).has('shell')){
     </div>
   </div>
 
+  <!-- 설정: 지금은 글꼴 고르기만 -->
+  <div id="tab-settings" class="page" inert>
+    <div class="sheet-wrap">
+    <section class="album-panel" aria-label="설정">
+      <div class="album-head"><div class="album-title">설정</div></div>
+      <h3 class="set-h">글꼴</h3>
+      <p class="set-sub">다이어리 손글씨가 전부 이 글꼴로 바뀌어요. 이 기기에 저장돼요.</p>
+      <div class="font-grid" id="font-grid" role="radiogroup" aria-label="글꼴"></div>
+    </section>
+    </div>
   </div>
-  <div class="page-foot"><span>‹</span><span id="page-num">1 / 4</span><span>›</span></div>
+
+  </div>
+  <div class="page-foot"><span>‹</span><span id="page-num">1 / 5</span><span>›</span></div>
   <div class="acct-links" id="acct-links" hidden>
     <button type="button" class="gate-link" onclick="openNickSet(false)">별명 바꾸기</button>
     <a class="gate-link" href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>
@@ -2273,7 +2324,7 @@ async function pushForget(){
 }
 
 // ===== 탭 =====
-var PAGE_ORDER=['calendar','album','chat','memory'];
+var PAGE_ORDER=['calendar','album','chat','memory','settings'];
 var currentTab='calendar';
 
 function showTab(name){
@@ -2288,9 +2339,31 @@ function showTab(name){
     if(on) document.getElementById('header-chapter').textContent=t.textContent;
   });
   currentTab=name;
+  if(name==='settings') renderFontPicker();
   document.getElementById('page-num').textContent=(PAGE_ORDER.indexOf(name)+1)+' / '+PAGE_ORDER.length;
   window.scrollTo(0,0);
   document.querySelector('.book .paper').scrollTop=0;
+}
+
+// ===== 설정: 글꼴 =====
+function renderFontPicker(){
+  // 카드마다 그 글꼴로 써 보여야 하니 다른 글꼴 CSS 도 이때 붙임 (글꼴 파일은 카드에 쓰인 글자 조각만 받음)
+  HAND_FONTS.forEach(function(f){
+    if(document.getElementById('hand-css-'+f[0])) return;
+    var l=document.createElement('link');l.rel='stylesheet';l.id='hand-css-'+f[0];l.href='fonts/'+f[0]+'.css';document.head.appendChild(l);
+  });
+  var T='12월 5일 토요일', B='바다도 봤고 들판도 봤다. 괜찮아, 많이 웃었고\n없던 힘도 났다. 삶이 앎이 되는 날.';
+  document.getElementById('font-grid').innerHTML=HAND_FONTS.map(function(f){
+    var on=f[0]===handKey;
+    return '<button type="button" class="font-card" role="radio" aria-checked="'+on+'" data-key="'+f[0]+'" onclick="pickHandFont(this.dataset.key)">'
+      +'<span class="fc-name">'+f[2]+'<small>'+f[3]+'</small><span class="fc-on">쓰는 중</span></span>'
+      +'<span class="fc-text" style="font-family:'+f[1]+',var(--body)"><span class="fc-t">'+T+'</span><span class="fc-b">'+B+'</span></span></button>';
+  }).join('');
+}
+function pickHandFont(key){
+  handKey=applyHandFont(key);
+  try{localStorage.setItem('hand-font',handKey);}catch(e){}
+  document.querySelectorAll('#font-grid .font-card').forEach(function(c){c.setAttribute('aria-checked',c.dataset.key===handKey);});
 }
 
 // ===== 종이 넘기기 효과 (촤라락) =====
