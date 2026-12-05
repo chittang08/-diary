@@ -460,6 +460,7 @@ body.cover-on{overflow:hidden;}
 /* ===== 설정: 글꼴 고르기 (줄 노트 카드에 실제 크기로 써 보기. 크기 차이는 글꼴 CSS 의 size-adjust 가 맞춰 줌) ===== */
 .set-h{font-family:var(--hand);font-size:22px;font-weight:700;color:var(--ink);margin:4px 0 2px;}
 .set-sub{font-size:13px;color:var(--ink3);margin-bottom:12px;line-height:1.5;}
+#font-msg:empty{display:none;}
 .font-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;}
 .font-card{display:block;width:100%;text-align:left;border:none;color:var(--ink);cursor:pointer;border-radius:6px;padding:12px 16px 14px 22px;
   background:var(--rule) 0 63px,linear-gradient(180deg,#FFFDF6,#FBF5E6);
@@ -921,7 +922,8 @@ else if(new URLSearchParams(location.search).has('shell')){
     <section class="album-panel" aria-label="설정">
       <div class="album-head"><div class="album-title">설정</div></div>
       <h3 class="set-h">글꼴</h3>
-      <p class="set-sub">다이어리 손글씨가 전부 이 글꼴로 바뀌어요. 이 기기에 저장돼요.</p>
+      <p class="set-sub">다이어리 손글씨가 전부 이 글꼴로 바뀌어요. 폰·컴퓨터 어디서 열어도 같은 글꼴이에요.</p>
+      <p class="set-sub" id="font-msg" role="status" style="color:var(--rose-deep)"></p>
       <div class="font-grid" id="font-grid" role="radiogroup" aria-label="글꼴"></div>
     </section>
     </div>
@@ -2360,10 +2362,19 @@ function renderFontPicker(){
       +'<span class="fc-text" style="font-family:'+f[1]+',var(--body)"><span class="fc-t">'+T+'</span><span class="fc-b">'+B+'</span></span></button>';
   }).join('');
 }
-function pickHandFont(key){
+function useHandFont(key){
   handKey=applyHandFont(key);
-  try{localStorage.setItem('hand-font',handKey);}catch(e){}
+  document.getElementById('hand-css').href='fonts/'+handKey+'.css';
+  try{localStorage.setItem('hand-font',handKey);}catch(e){}   // 다음에 열 때 그리기 전에 바로 쓰려고 이 기기에도 둠
   document.querySelectorAll('#font-grid .font-card').forEach(function(c){c.setAttribute('aria-checked',c.dataset.key===handKey);});
+}
+async function pickHandFont(key){
+  useHandFont(key);
+  if(!me||!myProfile) return;
+  var r=await sb.from('profiles').update({hand_font:handKey}).eq('id',me.id);
+  if(r.error){console.error('hand font save:',r.error);document.getElementById('font-msg').textContent='다른 기기에는 저장하지 못했어요. 다시 골라 주세요.';return;}
+  myProfile.hand_font=handKey;
+  document.getElementById('font-msg').textContent='';
 }
 
 // ===== 종이 넘기기 효과 (촤라락) =====
@@ -2675,8 +2686,9 @@ function renderCoupleHeader(){
 
 async function loadCouple(){
   couple=null;partner=null;myProfile=null;
-  var p=await sb.from('profiles').select('id,nickname,terms_version').eq('id',me.id).maybeSingle();
+  var p=await sb.from('profiles').select('id,nickname,terms_version,hand_font').eq('id',me.id).maybeSingle();
   myProfile=p.data;
+  if(myProfile&&myProfile.hand_font&&myProfile.hand_font!==handKey) useHandFont(myProfile.hand_font);   // 다른 기기에서 고른 글꼴 따라가기
   var mem=await sb.from('couple_members').select('couple_id').eq('user_id',me.id).maybeSingle();
   if(mem.error) throw mem.error;
   if(!mem.data) return;

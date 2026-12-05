@@ -32,6 +32,7 @@ create table public.profiles (
   nickname    text check (nickname is null or char_length(nickname) between 1 and 20),
   terms_version    int,           -- 동의한 방침·약관 버전 (index.html 의 TERMS_VERSION 보다 작으면 동의 창이 뜸)
   terms_agreed_at  timestamptz,
+  hand_font   text check (hand_font in ('gyuli','cheolpil','ttobak','mini','gamja')),   -- 설정에서 고른 손글씨 글꼴 (null 이면 기본 또박또박). 폰·데스크톱 앱이 같이 씀
   created_at  timestamptz not null default now()
 );
 
@@ -323,7 +324,7 @@ end
 $$;
 
 
--- 첫 로그인 동의 창에서 부름. 버전과 시각은 서버가 기록 (profiles 는 nickname 만 직접 고칠 수 있음)
+-- 첫 로그인 동의 창에서 부름. 버전과 시각은 서버가 기록 (profiles 는 nickname·hand_font 만 직접 고칠 수 있음)
 create or replace function public.agree_terms(v int)
 returns void
 language plpgsql security definer set search_path = public
@@ -412,7 +413,7 @@ revoke all on public.push_keys from anon, authenticated;
 -- 수정은 바꿔도 되는 칸만
 revoke update on public.couples, public.profiles, public.entries, public.photos, public.routines, public.push_subscriptions, public.albums from authenticated;
 grant update (started_on)                  on public.couples            to authenticated;
-grant update (nickname)                    on public.profiles           to authenticated;
+grant update (nickname, hand_font)         on public.profiles           to authenticated;
 grant update (content, mood)               on public.entries            to authenticated;
 grant update (caption, entry_id, pos_x, pos_y, rot) on public.photos to authenticated;   -- taken_on 은 못 바꿈 (오늘로 올린 뒤 지난 빈 날로 옮겨 잠금을 피하지 못하게)
 grant update (title, cover, sort)          on public.albums             to authenticated;
