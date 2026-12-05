@@ -689,6 +689,12 @@ button{cursor:pointer;font-family:var(--body);-webkit-tap-highlight-color:transp
 .film-go{display:block;margin:16px 0 0 auto;padding:4px 2px;border:none;background:none;font-family:var(--hand);font-size:19px;color:var(--rose-deep);text-underline-offset:4px;}
 .film-go:hover{text-decoration:underline;}
 /* 필름: 세로로 긴 필름 한 줄. 양옆 구멍은 무늬 하나를 세로로 되풀이 */
+/* 캘린더 아래 다시 보기 버튼: 위아래로 구멍 난 필름 조각 */
+.film-open{display:block;margin:14px auto 2px;padding:13px 22px;border:none;border-radius:2px;color:#FFF3DF;font-family:var(--hand);font-size:17px;letter-spacing:.02em;transform:rotate(-1deg);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Crect x='4' y='2.5' width='8' height='5' rx='1.4' fill='%23EFE6D6'/%3E%3C/svg%3E") 0 0/16px 9px repeat-x,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Crect x='4' y='1.5' width='8' height='5' rx='1.4' fill='%23EFE6D6'/%3E%3C/svg%3E") 0 100%/16px 9px repeat-x,#1E1A17;
+  box-shadow:0 8px 16px -10px rgba(30,20,10,.7);transition:transform .18s;}
+.film-open:hover{transform:rotate(0) translateY(-1px);}
 .film-view{position:fixed;inset:0;z-index:9560;overflow-y:auto;display:flex;flex-direction:column;align-items:center;padding:62px 16px 48px;background:rgba(20,16,12,.84);overscroll-behavior:contain;}
 .film-head{font-family:var(--hand);font-size:22px;color:#FFF6EA;text-align:center;line-height:1.3;}
 .film-head small{display:block;font-size:15px;color:rgba(255,246,234,.7);margin-top:2px;}
@@ -867,6 +873,7 @@ else if(new URLSearchParams(location.search).has('shell')){
         <div class="cal-dow sun">일</div><div class="cal-dow">월</div><div class="cal-dow">화</div><div class="cal-dow">수</div>
         <div class="cal-dow">목</div><div class="cal-dow">금</div><div class="cal-dow sat">토</div>
       </div>
+      <button type="button" class="film-open" id="film-open" onclick="openFilm()" hidden>이번주 우리 필름 보기 →</button>
     </section>
     </div>
   </div>
@@ -2383,26 +2390,37 @@ function filmWeek(now){
   return {start:new Date(end-7*864e5),end:new Date(end),key:new Date(end+9*3600e3).toISOString().slice(0,10)};
 }
 var filmFrames=null,filmChecking=false;
+// 지금 주의 필름 사진을 불러옴. 끝난 주라 사진이 더 늘지 않아서 주·커플이 같으면 다시 안 부름
+async function loadFilm(){
+  var w=filmWeek(new Date());
+  if(filmFrames&&filmFrames.week.key===w.key&&filmFrames.couple===couple.id) return filmFrames;
+  var st=w.start.toISOString(),en=w.end.toISOString();
+  var qs=await Promise.all([   // 날짜 칸·앨범 사진(photos 표) + 추억 사진(memories.photos)
+    sb.from('photos').select('storage_path,created_at').eq('couple_id',couple.id).gte('created_at',st).lt('created_at',en).order('created_at').limit(150),
+    sb.from('memories').select('photos,created_at').eq('couple_id',couple.id).gte('created_at',st).lt('created_at',en).order('created_at').limit(60)
+  ]);
+  if(qs[0].error) throw qs[0].error;
+  if(qs[1].error) throw qs[1].error;
+  var frames=qs[0].data.map(function(p){return {path:p.storage_path,at:p.created_at};});
+  qs[1].data.forEach(function(m){m.photos.forEach(function(path){frames.push({path:path,at:m.created_at});});});
+  frames.sort(function(a,b){return a.at<b.at?-1:a.at>b.at?1:0;});
+  filmFrames={week:w,couple:couple.id,frames:frames};
+  return filmFrames;
+}
+// 캘린더 아래 '이번주 우리 필름 보기': 지금 주에 사진이 있을 때만
+function renderFilmBtn(){
+  var f=filmFrames,w=filmWeek(new Date());
+  document.getElementById('film-open').hidden=!(me&&couple&&f&&f.couple===couple.id&&f.week.key===w.key&&f.frames.length);
+}
 async function maybeShowFilm(){
-  if(filmChecking||!sb||!me||!couple||isGateShown()||isOverlayShown()) return;
-  var w=filmWeek(new Date()),seen=null;
-  try{seen=localStorage.getItem('film-seen');}catch(e){}
-  if(seen===w.key) return;   // 이 기기에서 이번 주 쪽지는 이미 봤거나 닫음
+  if(filmChecking||!sb||!me||!couple) return;
   filmChecking=true;
   try{
-    var st=w.start.toISOString(),en=w.end.toISOString();
-    var qs=await Promise.all([   // 날짜 칸·앨범 사진(photos 표) + 추억 사진(memories.photos)
-      sb.from('photos').select('storage_path,created_at').eq('couple_id',couple.id).gte('created_at',st).lt('created_at',en).order('created_at').limit(150),
-      sb.from('memories').select('photos,created_at').eq('couple_id',couple.id).gte('created_at',st).lt('created_at',en).order('created_at').limit(60)
-    ]);
-    if(qs[0].error) throw qs[0].error;
-    if(qs[1].error) throw qs[1].error;
-    var frames=qs[0].data.map(function(p){return {path:p.storage_path,at:p.created_at};});
-    qs[1].data.forEach(function(m){m.photos.forEach(function(path){frames.push({path:path,at:m.created_at});});});
-    frames.sort(function(a,b){return a.at<b.at?-1:a.at>b.at?1:0;});
-    if(!frames.length) return;   // 사진이 없는 주는 쪽지도 안 띄움
-    filmFrames={week:w,frames:frames};
-    if(isGateShown()||isOverlayShown()) return;   // 불러오는 사이 다른 창이 떴으면 다음에
+    var f=await loadFilm(),seen=null;
+    renderFilmBtn();
+    try{seen=localStorage.getItem('film-seen');}catch(e){}
+    if(!f.frames.length||seen===f.week.key) return;   // 사진 없는 주는 쪽지 없음 / 이 기기에서 이번 주 쪽지는 이미 봤거나 닫음
+    if(isGateShown()||isOverlayShown()) return;   // 다른 창이 떠 있으면 다음에 (돌아올 때마다 다시 확인함)
     document.getElementById('film-note').hidden=false;
     var card=document.querySelector('#film-note .film-note');
     if(canAnimate()) card.animate([{transform:'translateY(-24px) rotate(-6deg)',opacity:0},{transform:'rotate(-1.2deg)',opacity:1}],{duration:420,easing:'cubic-bezier(.22,.61,.36,1)'});
@@ -2413,7 +2431,10 @@ function filmSeen(){try{localStorage.setItem('film-seen',filmFrames.week.key);}c
 function closeFilmNote(){document.getElementById('film-note').hidden=true;if(filmFrames) filmSeen();}
 async function openFilm(){
   closeFilmNote();
-  var f=filmFrames;if(!f) return;
+  var f;
+  try{f=await loadFilm();}catch(e){console.error('film:',e);return;}   // 열어 둔 사이 금요일 8시가 지났으면 새 주로
+  renderFilmBtn();
+  if(!f.frames.length) return;
   try{await signPaths(f.frames.map(function(x){return x.path;}));}catch(e){console.error('film photos:',e);}
   var D='일월화수목금토',s=f.week.start,e=new Date(f.week.end-1);
   var md=function(d){return (d.getMonth()+1)+'월 '+d.getDate()+'일';};
@@ -2792,6 +2813,7 @@ function renderCoupleHeader(){
   document.getElementById('btn-logout').hidden=!me;
   document.getElementById('acct-links').hidden=!me;
   document.getElementById('cover-tabs').hidden=!me;   // 로그인 전에는 표지에 책갈피가 없음
+  renderFilmBtn();
   if(!couple){el.innerHTML='';return;}
   var myNick=(myProfile&&myProfile.nickname)||'나';
   el.innerHTML='';
