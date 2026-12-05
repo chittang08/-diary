@@ -1377,13 +1377,23 @@ function renderDaySheet(){
 }
 document.getElementById('day-sheet').addEventListener('click',function(e){if(e.target===this) closeDay();});
 
-// --- 그날의 기분: 모양(하트·별·세모·동그라미) + 색(빨주노초파). entries.mood 에 'heart:red' 처럼 저장, 한 사람당 하루 하나 ---
+// --- 그날의 기분: 모양(하트·별·세모·동그라미·달·구름·꽃·번개) + 색(빨주노초파). entries.mood 에 'heart:red' 처럼 저장, 한 사람당 하루 하나 ---
 var MOOD_SHAPES={
   heart:['하트','M20 34C8 25 3 17 6 11C9 5 17 5 20 12C23 5 31 5 34 11C37 17 32 25 20 34Z'],
   star:['별','M20 5.5L23.8 15.7L34.3 16.4L26.2 23L28.8 33.4L20 27.6L11.2 33.4L13.8 23L5.7 16.4L16.2 15.7Z'],
   triangle:['세모','M20.5 6L35 32.5L5.5 33.5Z'],
-  circle:['동그라미','M21 6.2C29.5 6 34.6 12.5 34 20.6C33.4 29 27 34.4 19.6 34C11.2 33.6 5.6 27.4 6 19.6C6.4 11.8 12 6.4 20 6.5']
+  circle:['동그라미','M21 6.2C29.5 6 34.6 12.5 34 20.6C33.4 29 27 34.4 19.6 34C11.2 33.6 5.6 27.4 6 19.6C6.4 11.8 12 6.4 20 6.5'],
+  moon:['달','M24 6C15 6.5 8 13 8 21.5C8 29.5 14.5 35 22.5 34.5C27 34.2 30.8 32 33 28.5C30.8 29.6 28.5 30 26 29.8C19.5 29.2 15.5 24 16 17.8C16.4 12.5 19.5 8.3 24 6Z'],
+  cloud:['구름','M11 30C6.5 30 4.5 26.5 5.5 23.5C6.5 20.5 9.5 19.5 11.5 20C11.5 15.5 15 12 19.5 12.5C23 12.8 25.5 15 26.3 18C27.5 16.8 29.5 16.5 31.3 17.3C34 18.5 35 21.5 34 24C36 25.5 35.8 29.5 32.5 30Z'],
+  flower:['꽃','M20 13A5 5 0 1 1 26.66 17.84A5 5 0 1 1 24.11 25.66A5 5 0 1 1 15.89 25.66A5 5 0 1 1 13.34 17.84A5 5 0 1 1 20 13ZM22.6 19.6A2.6 2.6 0 1 1 17.4 19.6A2.6 2.6 0 1 1 22.6 19.6Z'],
+  bolt:['번개','M24 4L11 22H19L15 36L30 16H22L24 4Z']
 };
+// 어린애가 칠한 것처럼 색이 선 밖으로 삐져나오고 반대쪽은 살짝 덜 칠해짐. 모양마다 삐져나오는 쪽이 다름
+var MOOD_SPILL=[[2,-1.5,-6],[-1.8,1.6,6],[1.7,1.8,-6],[-1.6,-1.7,6]];
+function moodSpill(shape){
+  var a=MOOD_SPILL[Object.keys(MOOD_SHAPES).indexOf(shape)%MOOD_SPILL.length];
+  return 'translate('+a[0]+' '+a[1]+') rotate('+a[2]+' 20 20) translate(20 20) scale(1.1) translate(-20 -20)';
+}
 var MOOD_COLORS={red:['빨강','#E2574C'],orange:['주황','#EF9440'],yellow:['노랑','#F2C93E'],green:['초록','#5DAE5B'],blue:['파랑','#4F86D4']};
 var moodColor=null,moodQueue=Promise.resolve();
 // 저장된 글자를 정해진 모양·색으로만 읽음 (모르는 값은 무시 → 화면에 그대로 끼워 넣어도 안전)
@@ -1391,13 +1401,13 @@ function parseMood(s){var p=String(s||'').split(':');return MOOD_SHAPES.hasOwnPr
 function moodOf(key,uid){var d=monthMoods[key];return uid&&d&&d[uid]||null;}
 // 연한 바탕 위에 색연필로 비스듬히 칠하고, 흑연 선을 두 번 겹쳐 그림 (손으로 다시 그은 느낌)
 // 칠한 결은 노이즈가 가로로만 길쭉해서, 돌린 좌표에서 만들고 도형만 되돌려 비스듬한 결을 냄
-function crayonFill(d,c,cx,cy){
-  return '<g transform="rotate(-35 '+cx+' '+cy+')" filter="url(#crayon)"><path d="'+d+'" fill="'+c+'" transform="rotate(35 '+cx+' '+cy+')"/></g>';
+function crayonFill(d,c,cx,cy,t){
+  return '<g transform="rotate(-35 '+cx+' '+cy+')" filter="url(#crayon)"><path d="'+d+'" fill="'+c+'" transform="rotate(35 '+cx+' '+cy+')'+(t?' '+t:'')+'"/></g>';
 }
 function moodSvg(shape,color){
-  var d=MOOD_SHAPES[shape][1],c=color&&MOOD_COLORS[color][1];
+  var d=MOOD_SHAPES[shape][1],c=color&&MOOD_COLORS[color][1],t=moodSpill(shape);
   return '<svg viewBox="0 0 40 40" aria-hidden="true"><g filter="url(#pencil)">'+
-    (c?'<path d="'+d+'" fill="'+c+'" fill-opacity=".2"/>'+crayonFill(d,c,20,20):'')+
+    (c?'<path d="'+d+'" fill="'+c+'" fill-opacity=".2" transform="'+t+'"/>'+crayonFill(d,c,20,20,t):'')+
     '<path d="'+d+'" fill="none" stroke="#3A332D" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>'+
     '<path d="'+d+'" fill="none" stroke="#3A332D" stroke-width=".8" stroke-opacity=".65" transform="rotate(2 20 20) translate(.6 -.4)"/>'+
     '</g></svg>';
