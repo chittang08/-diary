@@ -1,0 +1,8 @@
+감자꽃 (Gamja Flower)
+Copyright (c) YoonDesign Inc.
+
+SIL Open Font License 1.1 을 따릅니다 (같은 폴더 OFL.txt).
+원본: https://github.com/google/fonts/tree/main/ofl/gamjaflower
+
+이 폴더의 파일은 웹에서 쓰는 글자만 받도록 원본을 글자 조각으로 나눈 것입니다 (글꼴 모양은 바꾸지 않음).
+글꼴 파일 자체를 유료로 팔 수 없습니다.
