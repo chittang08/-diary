@@ -35,19 +35,19 @@ function applyHandFont(key){
   return f[0];
 }
 var handKey='ttobak';
-try{var savedHand=handFont(localStorage.getItem('hand-font'));
-  if(savedHand){handKey=applyHandFont(savedHand[0]);document.getElementById('hand-css').href='fonts/'+handKey+'.css';}}catch(e){}
+function setHandFont(key){handKey=applyHandFont(key);document.getElementById('hand-css').href='fonts/'+handKey+'.css';}
+try{var savedHand=handFont(localStorage.getItem('hand-font'));if(savedHand) setHandFont(savedHand[0]);}catch(e){}
 </script>
 <style>
 @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
 *{box-sizing:border-box;margin:0;padding:0;}
 :root{
   --ink:#2E2925;--ink2:#6E6259;--ink3:#A89C8E;
-  --text:#2E2925;--text2:#6E6259;
+  --text2:#6E6259;
   --green:#3F8F6B;--red:#BE4E43;--blue:#5A7FA8;
-  --bg:#FCF6E8;--bg3:#F2E8D5;
+  --bg3:#F2E8D5;
   --desk:#E7DBC6;--paper:#FCF6E8;--paper2:#FFFCF3;
-  --cover:#BC5E6B;--cover-ink:#8E3F49;
+  --cover-ink:#8E3F49;
   --tab1:#F6C9D2;--tab2:#F6E3B4;--tab3:#CDE1F0;--tab4:#D7E7C8;--tab5:#E4D7EE;
   --memo-view-dim:.4;   /* 추억 보기 화면 뒤 검정의 진하기 (0~1). 사용자와 보면서 올려 보기로 함 */--rose:#BF6E7E;--rose-deep:#A15A66;
   --hand:'NanumTtobak','Pretendard Variable',system-ui,sans-serif;
@@ -1555,6 +1555,25 @@ async function compressImage(file){
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   return await new Promise(function(r){c.toBlob(r,'image/jpeg',0.82);});
 }
+// 올릴 사진 준비: 줄일 수 있으면 JPEG 로, 못 읽는 형식은 원본 그대로 (10MB 넘으면 null)
+async function prepImage(file){
+  var blob=await compressImage(file);
+  if(blob) return {blob:blob,type:'image/jpeg',ext:'jpg'};
+  if(file.size>10*1024*1024) return null;
+  return {blob:file,type:file.type||'image/jpeg',ext:(file.name.split('.').pop()||'jpg').toLowerCase()};
+}
+// Storage 'photos' 버킷의 {커플id}/{prefix}… 에 올리고 경로를 돌려줌
+async function uploadImage(prefix,img){
+  var path=couple.id+'/'+prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'.'+img.ext;
+  var up=await sb.storage.from('photos').upload(path,img.blob,{contentType:img.type,upsert:false});
+  if(up.error) throw up.error;
+  return path;
+}
+// 파일 지우기는 기다리지 않음 (DB 기록을 먼저 지우므로 실패해도 탈퇴할 때 내 파일로 다시 지워짐)
+function removeImages(paths){
+  paths.forEach(function(p){delete photoUrlCache[p];});
+  return sb.storage.from('photos').remove(paths).then(function(r){if(r.error)console.error('remove files:',r.error);});
+}
 var uploading=false;
 async function uploadPhotos(key,files){
   if(!sb||!me||!couple||uploading) return;
@@ -1565,16 +1584,11 @@ async function uploadPhotos(key,files){
   for(var i=0;i<files.length;i++){
     label.textContent='올리는 중… ('+(i+1)+'/'+files.length+')';
     try{
-      var file=files[i],blob=await compressImage(file),type='image/jpeg',ext='jpg';
-      if(!blob){
-        if(file.size>10*1024*1024) throw new Error('too-big');
-        blob=file;type=file.type||'image/jpeg';ext=(file.name.split('.').pop()||'jpg').toLowerCase();
-      }
-      var path=couple.id+'/'+key+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'.'+ext;
-      var up=await sb.storage.from('photos').upload(path,blob,{contentType:type,upsert:false});
-      if(up.error) throw up.error;
+      var img=await prepImage(files[i]);
+      if(!img) throw new Error('too-big');
+      var path=await uploadImage(key+'_',img);
       var ins=await sb.from('photos').insert({couple_id:couple.id,uploader_id:me.id,storage_path:path,taken_on:key});
-      if(ins.error){await sb.storage.from('photos').remove([path]);throw ins.error;}
+      if(ins.error){removeImages([path]);throw ins.error;}
       ok++;
     }catch(err){console.error('upload:',err);fail++;}
   }
@@ -1594,9 +1608,7 @@ async function deletePhoto(p){
   if(!await askConfirm('이 사진 한 장만 지워지고, 되돌릴 수 없어.')) return;
   var d=await sb.from('photos').delete().eq('id',p.id);
   if(d.error){setDayMsg('지우지 못했어요. 다시 해주세요.');return;}
-  var rm=await sb.storage.from('photos').remove([p.storage_path]);
-  if(rm.error) console.error('remove file:',rm.error);
-  delete photoUrlCache[p.storage_path];
+  removeImages([p.storage_path]);
   try{await loadMonthPhotos();}catch(e){console.error('photos:',e);}
   setDayMsg('지웠어요.',true);
 }
@@ -1633,11 +1645,11 @@ buildCalendar(new Date().getFullYear(),new Date().getMonth());
 
 // ===== 사진첩 (앨범) =====
 // albums 표 = 책장의 작은 책. 앨범 사진은 photos 표에 album_id + 위치(pos_x, pos_y: 페이지 너비 기준 비율) + 기울기(rot)로 저장.
-var ALBUM_COVERS={rose:'#E0697F',cherry:'#D94452',coral:'#F4845F',butter:'#F2C14E',sage:'#7BBF8E',mint:'#5FC7B0',
-  sky:'#5BAEE8',navy:'#4A6FB5',lilac:'#B08BE3',pink:'#F48FB1',cocoa:'#9C7254',plum:'#9A4F7C'};
-var ALBUM_COVER_NAMES={rose:'로즈',cherry:'체리',coral:'코랄',butter:'버터',sage:'세이지',mint:'민트',sky:'하늘',navy:'네이비',lilac:'라일락',pink:'핑크',cocoa:'코코아',plum:'자두'};
+var ALBUM_COVERS={rose:['로즈','#E0697F'],cherry:['체리','#D94452'],coral:['코랄','#F4845F'],butter:['버터','#F2C14E'],sage:['세이지','#7BBF8E'],mint:['민트','#5FC7B0'],
+  sky:['하늘','#5BAEE8'],navy:['네이비','#4A6FB5'],lilac:['라일락','#B08BE3'],pink:['핑크','#F48FB1'],cocoa:['코코아','#9C7254'],plum:['자두','#9A4F7C']};
+function coverColor(k){return (ALBUM_COVERS[k]||ALBUM_COVERS.rose)[1];}
 var albums=[],albumCounts={},openAlbum=null,albumPhotos=[];
-var placing=null;      // 지금 배치 중인 사진 {mode:'new'|'edit', el, x, y, rot, caption, blob?, photo?}
+var placing=null;      // 지금 배치 중인 사진 {mode:'new'|'edit', el, x, y, rot, caption, img?, photo?}
 var albumQueue=[];     // 여러 장을 골랐을 때 한 장씩 차례로 배치
 
 async function loadAlbums(){
@@ -1662,7 +1674,7 @@ function renderShelf(){
   document.getElementById('shelf-empty').hidden=albums.length>0;
   albums.forEach(function(a){
     var b=document.createElement('button');
-    b.type='button';b.className='book-item';b.style.setProperty('--c',ALBUM_COVERS[a.cover]||ALBUM_COVERS.rose);
+    b.type='button';b.className='book-item';b.style.setProperty('--c',coverColor(a.cover));
     b.innerHTML='<span class="book-label"></span><span class="book-count"></span>';
     b.querySelector('.book-label').textContent=a.title;
     var n=albumCounts[a.id]||0;
@@ -1832,20 +1844,17 @@ function showPlaceBar(){
 function hidePlaceBar(){document.getElementById('place-bar').hidden=true;}
 async function startPlacingFile(file){
   if(!openAlbum||placing) return;
-  var blob=await compressImage(file),type='image/jpeg',ext='jpg';
-  if(!blob){
-    if(file.size>10*1024*1024){alert('10MB 이하 사진 파일만 붙일 수 있어요.');nextInQueue();return;}
-    blob=file;type=file.type||'image/jpeg';ext=(file.name.split('.').pop()||'jpg').toLowerCase();
-  }
+  var img=await prepImage(file);
+  if(!img){alert('10MB 이하 사진 파일만 붙일 수 있어요.');nextInQueue();return;}
   var canvas=document.getElementById('album-canvas'),W=canvas.clientWidth,pw=polaWidth(W);
   var el=document.createElement('div');
   el.className='pola-item placing mine tape-'+(albumPhotos.length%3+1);
   el.style.width=pw+'px';el.style.left=Math.max(0,(W-pw)/2)+'px';el.style.top='28px';
   el.innerHTML='<div class="pola-img"><img alt=""></div><div class="pola-cap"></div>';
-  var url=URL.createObjectURL(blob);
+  var url=URL.createObjectURL(img.blob);
   el.querySelector('img').src=url;
   canvas.appendChild(el);
-  placing={mode:'new',el:el,blob:blob,type:type,ext:ext,url:url,x:parseFloat(el.style.left),y:28,rot:0,caption:''};
+  placing={mode:'new',el:el,img:img,url:url,x:parseFloat(el.style.left),y:28,rot:0,caption:''};
   attachDrag(el,null);
   showPlaceBar();
   growCanvas();
@@ -1875,11 +1884,9 @@ async function savePlacing(){
   try{
     if(wasNew){
       ok.textContent='붙이는 중…';
-      var path=couple.id+'/album_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'.'+pl.ext;
-      var up=await sb.storage.from('photos').upload(path,pl.blob,{contentType:pl.type,upsert:false});
-      if(up.error) throw up.error;
+      var path=await uploadImage('album_',pl.img);
       var ins=await sb.from('photos').insert({couple_id:couple.id,uploader_id:me.id,storage_path:path,album_id:alb.id,pos_x:x,pos_y:y,rot:rot,caption:cap||null});
-      if(ins.error){await sb.storage.from('photos').remove([path]);throw ins.error;}
+      if(ins.error){removeImages([path]);throw ins.error;}
       pl.el.remove();URL.revokeObjectURL(pl.url);
     } else {
       var upd=await sb.from('photos').update({pos_x:x,pos_y:y,rot:rot,caption:cap||null}).eq('id',pl.photo.id);
@@ -1900,8 +1907,7 @@ async function deletePlacing(){
   if(!await askConfirm('이 사진 한 장만 앨범에서 떼어지고, 되돌릴 수 없어.')) return;
   var d=await sb.from('photos').delete().eq('id',p.id);
   if(d.error){alert('지우지 못했어요. 다시 해주세요.');return;}
-  sb.storage.from('photos').remove([p.storage_path]).then(function(r){if(r.error)console.error('remove file:',r.error);});
-  delete photoUrlCache[p.storage_path];
+  removeImages([p.storage_path]);
   placing.el.remove();
   placing=null;hidePlaceBar();
   try{await loadAlbums();}catch(e){console.error(e);}
@@ -1944,8 +1950,8 @@ function swatchesInto(w,cur,pick){
   w.innerHTML='';
   Object.keys(ALBUM_COVERS).forEach(function(k){
     var b=document.createElement('button');
-    b.type='button';b.className='swatch'+(k===cur?' on':'');b.style.setProperty('--c',ALBUM_COVERS[k]);
-    b.title=ALBUM_COVER_NAMES[k]||k;b.setAttribute('aria-label',(ALBUM_COVER_NAMES[k]||k)+' 표지');
+    b.type='button';b.className='swatch'+(k===cur?' on':'');b.style.setProperty('--c',ALBUM_COVERS[k][1]);
+    b.title=ALBUM_COVERS[k][0];b.setAttribute('aria-label',ALBUM_COVERS[k][0]+' 표지');
     b.onclick=function(){pick(k);};
     w.appendChild(b);
   });
@@ -1957,11 +1963,11 @@ function renderSwatches(){
 // 고른 색 + 입력한 이름으로 책장에 꽂힐 모습 미리보기
 function updateAlbumPreview(){
   var book=document.getElementById('album-preview-book');
-  book.style.setProperty('--c',ALBUM_COVERS[newCover]||ALBUM_COVERS.rose);
+  book.style.setProperty('--c',coverColor(newCover));
   var t=(document.getElementById('album-new-title').value||'').trim();
   document.getElementById('album-preview-label').textContent=t||'앨범 이름';
   document.getElementById('album-preview-label').classList.toggle('placeholder',!t);
-  document.getElementById('album-preview-name').textContent=(ALBUM_COVER_NAMES[newCover]||newCover)+' 표지';
+  document.getElementById('album-preview-name').textContent=ALBUM_COVERS[newCover][0]+' 표지';
 }
 document.getElementById('album-new-title').addEventListener('input',updateAlbumPreview);
 document.getElementById('album-new').addEventListener('click',function(e){if(e.target===this) closeNewAlbum();});
@@ -2014,7 +2020,7 @@ function renderNoteShelf(){
   notebooks.forEach(function(n){
     var b=document.createElement('button');
     b.type='button';b.className='note-item'+(n.cover==='white'?' light':'');
-    b.style.setProperty('--c',(NOTE_COVERS[n.cover]||{}).c||ALBUM_COVERS[n.cover]||NOTE_COVERS.white.c);   // 예전 색 노트는 사진첩 색표로
+    b.style.setProperty('--c',(NOTE_COVERS[n.cover]||{}).c||(ALBUM_COVERS[n.cover]||[])[1]||NOTE_COVERS.white.c);   // 예전 색 노트는 사진첩 색표로
     b.innerHTML='<span class="note-label"></span><span class="note-count"></span>';
     b.querySelector('.note-label').textContent=n.title;
     var c=noteCounts[n.id]||0;
@@ -2058,7 +2064,7 @@ async function loadNoteMemos(){
   document.getElementById('note-view-title').textContent=openNote.title;
   renderMemos();
 }
-function memoDate(iso){var d=new Date(iso);return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0');}
+function memoDate(iso){return calKey(new Date(iso)).replace(/-/g,'.');}
 function renderMemos(){
   var grid=document.getElementById('memo-grid');
   grid.innerHTML='';
@@ -2157,12 +2163,10 @@ document.getElementById('memo-file').addEventListener('change',async function(){
   var room=MEMO_MAX_PHOTOS-memoDraft.length,skipped=0;
   if(files.length>room){setMemoMsg('사진은 '+MEMO_MAX_PHOTOS+'장까지 넣을 수 있어요.');files=files.slice(0,room);}
   for(var i=0;i<files.length;i++){
-    var file=files[i],blob=await compressImage(file),type='image/jpeg',ext='jpg';
-    if(!blob){   // 브라우저가 못 읽는 형식은 원본 그대로 (10MB 까지)
-      if(file.size>10*1024*1024){skipped++;continue;}
-      blob=file;type=file.type||'image/jpeg';ext=(file.name.split('.').pop()||'jpg').toLowerCase();
-    }
-    memoDraft.push({blob:blob,type:type,ext:ext,url:URL.createObjectURL(blob)});
+    var img=await prepImage(files[i]);
+    if(!img){skipped++;continue;}
+    img.url=URL.createObjectURL(img.blob);
+    memoDraft.push(img);
   }
   if(skipped) setMemoMsg(skipped+'장은 10MB가 넘어서 뺐어요.');
   renderMemoThumbs();
@@ -2176,10 +2180,7 @@ document.getElementById('memo-save').addEventListener('click',async function(){
   try{
     for(var i=0;i<memoDraft.length;i++){
       btn.textContent='올리는 중… ('+(i+1)+'/'+memoDraft.length+')';
-      var d=memoDraft[i],path=couple.id+'/memo_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'.'+d.ext;
-      var up=await sb.storage.from('photos').upload(path,d.blob,{contentType:d.type,upsert:false});
-      if(up.error) throw up.error;
-      paths.push(path);
+      paths.push(await uploadImage('memo_',memoDraft[i]));
     }
     var ins=await sb.from('memories').insert({couple_id:couple.id,notebook_id:note.id,photos:paths,body:body});
     if(ins.error) throw ins.error;
@@ -2188,7 +2189,7 @@ document.getElementById('memo-save').addEventListener('click',async function(){
     await loadNotebooks();
   }catch(err){
     console.error('memory save:',err);
-    if(paths.length) sb.storage.from('photos').remove(paths).then(function(r){if(r.error)console.error('remove files:',r.error);});   // 반쯤 올라간 사진은 치움
+    if(paths.length) removeImages(paths);   // 반쯤 올라간 사진은 치움
     setMemoMsg('저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
   }finally{memoSaving=false;btn.disabled=false;btn.textContent='저장하기';}
 });
@@ -2238,9 +2239,7 @@ document.getElementById('memo-view-del').addEventListener('click',async function
   if(!await askConfirm('사진 '+m.photos.length+'장과 글이 같이 지워지고, 되돌릴 수 없어.','이 추억을 지울까?')) return;
   var d=await sb.from('memories').delete().eq('id',m.id);
   if(d.error){alert('지우지 못했어요. 다시 해주세요.');return;}
-  // 기록을 먼저 지우고 파일을 치움 (파일 지우기가 실패해도 탈퇴할 때 내 파일로 다시 지워짐)
-  sb.storage.from('photos').remove(m.photos).then(function(r){if(r.error)console.error('remove files:',r.error);});
-  m.photos.forEach(function(p){delete photoUrlCache[p];});
+  removeImages(m.photos);
   closeMemoView();
   try{await loadNotebooks();}catch(e){console.error(e);}
 });
@@ -2408,8 +2407,9 @@ function filmWeek(now){
   var k=new Date(now.getTime()+9*3600e3);   // 한국 시각을 UTC 칸에 담아서 요일·날짜를 셈 (한국은 서머타임 없음)
   var end=Date.UTC(k.getUTCFullYear(),k.getUTCMonth(),k.getUTCDate()-(k.getUTCDay()+2)%7,20-9);   // 가장 가까운 금요일(오늘 포함) 20시
   if(end>now.getTime()) end-=7*864e5;   // 금요일인데 아직 8시 전이면 그 전 주
-  return {start:new Date(end-7*864e5),end:new Date(end),key:new Date(end+9*3600e3).toISOString().slice(0,10)};
+  return filmWeekEnding(end);
 }
+function filmWeekEnding(end){return {start:new Date(end-7*864e5),end:new Date(end),key:new Date(end+9*3600e3).toISOString().slice(0,10)};}
 var filmFrames=null,filmChecking=false;
 // 지금 주의 필름 사진을 불러옴. 끝난 주라 사진이 더 늘지 않아서 주·커플이 같으면 다시 안 부름
 async function loadFilm(){
@@ -2480,10 +2480,7 @@ async function openFilm(f){
   }
 }
 // 어떤 순간이 든 주 = 그 순간 뒤에 처음 오는 금요일 20시에 끝나는 주
-function filmWeekOf(t){
-  var start=filmWeek(t).end,end=start.getTime()+7*864e5;
-  return {start:start,end:new Date(end),key:new Date(end+9*3600e3).toISOString().slice(0,10)};
-}
+function filmWeekOf(t){return filmWeekEnding(filmWeek(t).end.getTime()+7*864e5);}
 // 지난 필름 보관함: 끝난 주들을 최신부터. 따로 저장하지 않고 사진이 올라간 시각으로 그때그때 묶음
 async function openFilmShelf(){
   if(!sb||!me||!couple) return;
@@ -2559,9 +2556,9 @@ function showTab(name){
   currentTab=name;
   if(name==='settings') renderFontPicker();
   document.getElementById('page-num').textContent=(PAGE_ORDER.indexOf(name)+1)+' / '+PAGE_ORDER.length;
-  window.scrollTo(0,0);
-  document.querySelector('.book .paper').scrollTop=0;
+  scrollBookTop();
 }
+function scrollBookTop(){window.scrollTo(0,0);document.querySelector('.book .paper').scrollTop=0;}
 
 // ===== 설정: 글꼴 =====
 function renderFontPicker(){
@@ -2579,8 +2576,7 @@ function renderFontPicker(){
   }).join('');
 }
 function useHandFont(key){
-  handKey=applyHandFont(key);
-  document.getElementById('hand-css').href='fonts/'+handKey+'.css';
+  setHandFont(key);
   try{localStorage.setItem('hand-font',handKey);}catch(e){}   // 다음에 열 때 그리기 전에 바로 쓰려고 이 기기에도 둠
   document.querySelectorAll('#font-grid .font-card').forEach(function(c){c.setAttribute('aria-checked',c.dataset.key===handKey);});
 }
@@ -2705,9 +2701,16 @@ function goPrev(){
 }
 var TAP_IGNORE='button,input,textarea,select,a,label,[onclick],.bookmark,.cal-grid,.day-sheet,.photo-view,.album-panel,.chat,.place-bar,.memo-editor,.memo-view';
 function isGateShown(){return !document.getElementById('gate').hidden;}
-function isOverlayShown(){return !document.getElementById('day-sheet').hidden||!document.getElementById('photo-view').hidden||!document.getElementById('album-new').hidden||
-  !document.getElementById('note-new').hidden||!document.getElementById('memo-editor').hidden||!document.getElementById('memo-view').hidden||!document.getElementById('ask').hidden||!document.getElementById('push-ask').hidden||
-  !document.getElementById('film-note').hidden||!document.getElementById('film-view').hidden||!document.getElementById('film-shelf').hidden||!!placing;}
+// 다이어리 위에 뜨는 창과 Esc 로 닫는 법. 위에 겹쳐 뜨는 것부터 (Esc 는 맨 위 하나만 닫음)
+var OVERLAYS=[
+  ['ask',function(){if(window.__askClose)window.__askClose();}],
+  ['photo-view',closePhotoView],['day-sheet',closeDay],['album-new',closeNewAlbum],
+  ['film-view',closeFilm],['film-shelf',closeFilmShelf],['film-note',closeFilmNote],
+  ['memo-view',closeMemoView],['memo-editor',closeMemoEditor],['note-new',closeNewNote]
+];
+function shownOverlay(){return OVERLAYS.filter(function(o){return !document.getElementById(o[0]).hidden;})[0];}
+// 알림 묻는 창(push-ask)은 꼭 대답하게 Esc 로는 안 닫음
+function isOverlayShown(){return !!shownOverlay()||!document.getElementById('push-ask').hidden||!!placing;}
 document.addEventListener('click',function(e){
   if(isCoverShown()||isGateShown()||isOverlayShown()||e.target.closest('#cover')) return;
   if(e.target.closest(TAP_IGNORE)) return;
@@ -2719,17 +2722,8 @@ document.addEventListener('keydown',function(e){
   var tag=(e.target.tagName||'').toLowerCase();
   if(tag==='input'||tag==='textarea'||tag==='select') return;
   if(e.key==='Escape'){
-    if(!document.getElementById('ask').hidden){if(window.__askClose)window.__askClose();}
-    else if(!document.getElementById('photo-view').hidden) closePhotoView();
-    else if(!document.getElementById('day-sheet').hidden) closeDay();
-    else if(!document.getElementById('album-new').hidden) closeNewAlbum();
-    else if(!document.getElementById('film-view').hidden) closeFilm();
-    else if(!document.getElementById('film-shelf').hidden) closeFilmShelf();
-    else if(!document.getElementById('film-note').hidden) closeFilmNote();
-    else if(!document.getElementById('memo-view').hidden) closeMemoView();
-    else if(!document.getElementById('memo-editor').hidden) closeMemoEditor();
-    else if(!document.getElementById('note-new').hidden) closeNewNote();
-    else if(placing) cancelPlacing();
+    var o=shownOverlay();
+    if(o) o[1](); else if(placing) cancelPlacing();
     return;
   }
   if(isGateShown()||isOverlayShown()) return;
@@ -2748,8 +2742,7 @@ function openBook(tab){
 }
 function closeBook(){
   if(flipping||isCoverShown()) return;
-  window.scrollTo(0,0);
-  document.querySelector('.book .paper').scrollTop=0;
+  scrollBookTop();
   // 속지들이 뒤로 촤라락 넘어와 쌓인 다음 표지가 덮임. 표지가 다 덮일 때까지 넘어온 종이는 그대로 둠
   riffle(-1,{done:function(release){
     document.getElementById('cover').classList.remove('open');
@@ -2779,6 +2772,10 @@ function showGateSection(id){
   document.getElementById('gate').hidden=!id;
 }
 
+function showCoupleGate(){
+  document.getElementById('gate-nick').textContent=(myProfile&&myProfile.nickname)||'';
+  showGateSection('gate-couple');
+}
 function renderGate(){
   if(!sb){
     document.getElementById('gate-error-msg').textContent='다이어리 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
@@ -2787,10 +2784,7 @@ function renderGate(){
   if(!me){showGateSection('gate-auth');}
   else if(needsConsent()) showConsent();   // 동의 전에는 다이어리도 연결 화면도 안 보임
   else if(!couple&&isSolo()){startSolo();return;}   // 혼자할게요로 가입: 연결 화면 없이 바로 내 다이어리를 만듦 (메일 인증 뒤 처음 로그인할 때도)
-  else if(!couple){
-    document.getElementById('gate-nick').textContent=(myProfile&&myProfile.nickname)||'';
-    showGateSection('gate-couple');
-  }
+  else if(!couple) showCoupleGate();
   else if(justCreated&&!partner&&couple.invite_code){
     document.getElementById('invite-code').textContent=couple.invite_code;
     showGateSection('gate-wait');
@@ -2868,8 +2862,7 @@ async function startSolo(){
   var r=await sb.rpc('create_couple');
   soloCreating=false;
   if(r.error){   // 실패하면 평소 연결 화면에서 직접 만들 수 있게
-    document.getElementById('gate-nick').textContent=(myProfile&&myProfile.nickname)||'';
-    showGateSection('gate-couple');
+    showCoupleGate();
     document.getElementById('couple-msg').textContent=r.error.message;
     return;
   }
@@ -2925,14 +2918,18 @@ async function loadCouple(){
   }
 }
 
+// 캘린더·사진첩·추억·대화를 서버에서 다시 받아옴 (대화는 화면을 꺼 둔 사이에 온 메시지까지)
+async function loadDiary(){
+  await loadMonthPhotos();
+  await loadAlbums();
+  await loadNotebooks();
+  await loadChat();
+}
 async function refreshSession(session){
   me=session?session.user:null;
   try{
     if(me) await loadCouple(); else {couple=null;partner=null;myProfile=null;}
-    await loadMonthPhotos();
-    await loadAlbums();
-    await loadNotebooks();
-    await loadChat();
+    await loadDiary();
     pushSync();   // 기다리지 않음: 알림 등록이 늦거나 실패해도 다이어리는 바로 열림
     maybeAskPush();
     renderGate();
@@ -3065,20 +3062,14 @@ async function signOut(){
 }
 
 // ===== 당겨서 새로고침 =====
-// 짝꿍이 바꾼 내용은 화면을 위로 당기면(새로고침) 서버에서 다시 받아온다.
-// (실시간으로 서로 화면을 밀어 넣는 방식은 쓰지 않음 — 대화 페이지만 예외)
-
-// 서버에서 최신 상태(짝꿍 연결 여부 + 다이어리 내용)를 다시 받아옴
+// 짝꿍이 바꾼 내용은 화면을 위로 당기면 서버에서 다시 받아옴 (실시간으로 밀어 넣는 건 대화 페이지만)
 var refreshing=false;
 async function refreshFromServer(){
   if(!sb||!me||refreshing) return false;
   refreshing=true;
   try{
     await loadCouple();
-    await loadMonthPhotos();
-    await loadAlbums();
-    await loadNotebooks();
-    await loadChat();   // 화면을 꺼 둔 사이에 온 메시지도 여기서 다시 받아옴
+    await loadDiary();
     renderGate();
     return true;
   }catch(err){
@@ -3091,9 +3082,8 @@ async function refreshFromServer(){
 
 // --- 당겨서 새로고침 표시 ---
 var PULL_TRIGGER=70;   // 이만큼(px) 당기면 새로고침
-function pullIndicator(){return document.getElementById('pull-refresh');}
 function setPull(state,dist){
-  var el=pullIndicator();
+  var el=document.getElementById('pull-refresh');
   el.className='pull-refresh'+(state?' '+state:'');
   if(state==='pulling'||state==='ready'){
     el.style.transform='translate(-50%,'+(-44+Math.min(dist,PULL_TRIGGER+20)*0.7)+'px)';

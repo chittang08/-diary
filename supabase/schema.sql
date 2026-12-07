@@ -8,8 +8,6 @@
 --   couples               : 커플 다이어리 한 권 (초대 코드로 두 사람 연결)
 --   couple_members        : 다이어리에 속한 사람 (최대 2명, 한 사람은 한 커플만)
 --   entries               : 하루 한 줄 기록 + 기분 (한 사람당 하루 하나)
---   routines              : 둘이 같이 정한 약속(루틴) 목록
---   routine_checks        : 날짜별로 누가 어떤 약속을 지켰는지
 --   photos                : 사진 정보 (파일은 Storage 'photos' 버킷에 저장). 날짜 사진 또는 앨범 사진
 --   albums                : 사진첩의 앨범(작은 책) 한 권
 --   messages              : 대화 페이지에서 둘이 주고받는 메시지 (고치기·지우기 없음)
@@ -62,26 +60,6 @@ create table public.entries (
 );
 create index entries_couple_date_idx on public.entries (couple_id, entry_date desc);
 create unique index entries_one_per_day on public.entries (couple_id, author_id, entry_date);
-
-create table public.routines (
-  id          uuid primary key default gen_random_uuid(),
-  couple_id   uuid not null references public.couples(id) on delete cascade,
-  name        text not null check (length(trim(name)) between 1 and 60),
-  sort        int  not null default 0,
-  created_by  uuid default auth.uid() references auth.users(id) on delete set null,   -- 만든 사람이 탈퇴해도 약속은 남김
-  created_at  timestamptz not null default now()
-);
-create index routines_couple_idx on public.routines (couple_id, sort, created_at);
-
-create table public.routine_checks (
-  routine_id  uuid not null references public.routines(id) on delete cascade,
-  couple_id   uuid not null references public.couples(id) on delete cascade,
-  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  check_date  date not null,
-  created_at  timestamptz not null default now(),
-  primary key (routine_id, user_id, check_date)    -- 한 사람이 하루에 한 번만 체크
-);
-create index routine_checks_couple_date_idx on public.routine_checks (couple_id, check_date desc);
 
 create table public.albums (
   id          uuid primary key default gen_random_uuid(),
@@ -411,7 +389,7 @@ revoke all on public.couple_join_attempts from anon, authenticated;
 revoke all on public.push_keys from anon, authenticated;
 
 -- 수정은 바꿔도 되는 칸만
-revoke update on public.couples, public.profiles, public.entries, public.photos, public.routines, public.push_subscriptions, public.albums from authenticated;
+revoke update on public.couples, public.profiles, public.entries, public.photos, public.push_subscriptions, public.albums from authenticated;
 grant update (started_on)                  on public.couples            to authenticated;
 grant update (nickname, hand_font)         on public.profiles           to authenticated;
 grant update (content, mood)               on public.entries            to authenticated;
@@ -420,7 +398,6 @@ grant update (title, cover, sort)          on public.albums             to authe
 revoke all on public.notebooks, public.memories from anon;
 revoke truncate, trigger, references, update on public.notebooks, public.memories from authenticated;   -- 추억 노트·추억은 아직 고치기 없음
 revoke delete on public.notebooks from authenticated;
-grant update (name, sort)                  on public.routines           to authenticated;
 grant update (p256dh, auth)                on public.push_subscriptions to authenticated;
 
 -- 메시지는 읽기와 보내기만. 보낼 때는 커플·내용만 정할 수 있어서 보낸 사람·시간은 서버가 채움 (위조 불가)
@@ -459,8 +436,6 @@ alter table public.couples              enable row level security;
 alter table public.couple_members       enable row level security;
 alter table public.entries              enable row level security;
 alter table public.photos               enable row level security;
-alter table public.routines             enable row level security;
-alter table public.routine_checks       enable row level security;
 alter table public.push_subscriptions   enable row level security;
 alter table public.albums               enable row level security;
 alter table public.notebooks            enable row level security;
@@ -502,32 +477,6 @@ create policy "entries: 내 글 수정" on public.entries
 create policy "entries: 내 글 삭제" on public.entries
   for delete to authenticated
   using (author_id = auth.uid() and couple_id = public.my_couple_id());
-
--- routines: 둘이 같이 정한 약속이라 둘 다 추가·수정·삭제
-create policy "routines: 커플이 보기" on public.routines
-  for select to authenticated using (couple_id = public.my_couple_id());
-create policy "routines: 커플이 추가" on public.routines
-  for insert to authenticated
-  with check (couple_id = public.my_couple_id() and created_by = auth.uid());
-create policy "routines: 커플이 수정" on public.routines
-  for update to authenticated
-  using (couple_id = public.my_couple_id()) with check (couple_id = public.my_couple_id());
-create policy "routines: 커플이 삭제" on public.routines
-  for delete to authenticated using (couple_id = public.my_couple_id());
-
--- routine_checks: 둘 다 보기, 체크는 각자 자기 것만
-create policy "checks: 커플이 보기" on public.routine_checks
-  for select to authenticated using (couple_id = public.my_couple_id());
-create policy "checks: 내 체크 추가" on public.routine_checks
-  for insert to authenticated
-  with check (
-    user_id = auth.uid()
-    and couple_id = public.my_couple_id()
-    and exists (select 1 from public.routines r where r.id = routine_id and r.couple_id = public.my_couple_id())
-  );
-create policy "checks: 내 체크 취소" on public.routine_checks
-  for delete to authenticated
-  using (user_id = auth.uid() and couple_id = public.my_couple_id());
 
 -- albums: 둘이 같이 쓰는 사진첩이라 둘 다 만들고 고치고 지움
 create policy "albums: 커플이 보기" on public.albums

@@ -51,7 +51,7 @@ else {
     if (AS === 'b') { const [x, y] = win.getPosition(); win.setPosition(x + 140, y); }   // 둘을 같이 띄웠을 때 완전히 겹치지 않게
     win.loadURL(SITE);
     if (account) win.webContents.on('did-finish-load', () => {
-      // 다른 계정이거나 로그아웃 상태면 정해진 계정으로 다시 로그인 (.claude/dev-login.js 와 같은 방식)
+      // 다른 계정이거나 로그아웃 상태면 정해진 계정으로 다시 로그인
       win.webContents.executeJavaScript(`(async () => {
         if (!window.sb) return;
         const want = ${JSON.stringify({ email: account.email, password: account.password })};
