@@ -579,18 +579,25 @@ create policy "storage: 내 사진 파일 삭제" on storage.objects   -- 파일
 
 
 -- ---------- 실시간 반영 (Realtime) ----------
--- 테이블 변경 알림을 켬. 받는 내용은 위 RLS 규칙대로 같은 커플 것만 전달됨.
--- 이미 등록된 테이블은 건너뛰므로 여러 번 실행해도 안전.
+-- 앱이 실시간으로 받는 건 대화(messages)뿐이라 그것만 켬. 새 행·수정은 위 RLS 규칙대로 같은 커플 것만 전달되지만,
+-- 지운 행은 RLS가 안 걸려 id가 다른 사용자 구독에도 가고, 비로그인 구독엔 빈 알림이 감. 그래서 안 쓰는 표는 발행에서 뺌.
+-- 이미 맞춰진 상태면 건너뛰므로 여러 번 실행해도 안전.
 
 do $$
 declare t text;
 begin
-  foreach t in array array['couple_members', 'entries', 'photos', 'messages'] loop
-    if not exists (
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages'
+  ) then
+    alter publication supabase_realtime add table public.messages;
+  end if;
+  foreach t in array array['couple_members', 'entries', 'photos'] loop   -- 예전에 등록했던 표
+    if exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
     ) then
-      execute format('alter publication supabase_realtime add table public.%I', t);
+      execute format('alter publication supabase_realtime drop table public.%I', t);
     end if;
   end loop;
 end
