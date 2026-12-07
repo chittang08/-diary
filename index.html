@@ -587,9 +587,19 @@ body.cover-on{overflow:hidden;}
 .memo-thumbs:not(:empty)+.memo-add-photo{flex:0 0 auto;min-height:0;padding:12px;font-size:17px;}
 .memo-add-photo[hidden]{display:none;}
 .memo-text-pane{overflow:hidden;background:var(--grain-paper),linear-gradient(90deg,rgba(94,74,54,.06),rgba(94,74,54,0) 8%),linear-gradient(180deg,#FFFDF6,#FBF5E6);}
-.memo-text-pane textarea{display:block;width:100%;height:100%;resize:none;border:none;border-radius:0;outline:none;padding:10px 20px 20px 24px;
-  background:var(--rule) 0 10px/100% 29px local;font-family:var(--hand);font-size:19px;line-height:29px;color:var(--ink);}   /* 줄을 위 여백(10px)만큼 내려서 글자가 줄 위에 앉게 */
+.memo-scroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;}
+/* 글(textarea)은 내용만큼 늘고 이 종이째 스크롤됨. 손글씨 캔버스가 같은 종이 위에 겹쳐서 글과 같이 움직임.
+   touch-action 에 handwriting 이 빠져 있어서 갤럭시 펜이 글자 변환 대신 손글씨로 들어옴 (손가락 스크롤은 그대로) */
+.memo-paper{position:relative;min-height:100%;background:var(--rule) 0 10px/100% 29px;touch-action:pan-x pan-y pinch-zoom;}   /* 줄을 위 여백(10px)만큼 내려서 글자가 줄 위에 앉게 */
+.memo-text-pane textarea{display:block;width:100%;resize:none;overflow:hidden;border:none;border-radius:0;outline:none;padding:10px 20px 20px 24px;
+  background:none;font-family:var(--hand);font-size:19px;line-height:29px;color:var(--ink);touch-action:pan-x pan-y pinch-zoom;}
 .memo-text-pane textarea::placeholder{color:var(--ink3);}
+.memo-ink{position:absolute;left:0;top:0;pointer-events:none;}
+.memo-ink-tools{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;}
+.memo-ink-tools[hidden]{display:none;}
+.memo-ink-tools button{border:1px solid rgba(94,74,54,.25);border-radius:999px;padding:5px 12px;background:rgba(255,253,245,.92);font-family:var(--hand);font-size:14px;color:var(--ink2);
+  box-shadow:0 3px 8px -4px rgba(0,0,0,.35);}
+.memo-ink-tools button:hover{color:var(--rose-deep);}
 .memo-edit-actions{display:flex;justify-content:center;margin-top:29px;}
 .memo-save{background:none;border:1.6px solid var(--ink);border-radius:999px;padding:9px 40px;font-family:var(--hand);font-size:21px;font-weight:700;letter-spacing:.04em;
   color:var(--ink);opacity:.85;transition:opacity .15s,transform .15s;}
@@ -609,6 +619,9 @@ body.cover-on{overflow:hidden;}
 .memo-view-meta{font-family:var(--hand);font-size:15px;line-height:29px;color:var(--ink2);}
 .memo-view-body{font-family:var(--hand);font-size:19px;line-height:29px;color:var(--ink);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;}
 .memo-view-body:empty::before{content:'남긴 글이 없어요';color:var(--ink3);}
+.memo-view-sheet{position:relative;}
+.memo-view-sheet.has-ink .memo-view-body:empty::before{content:none;}
+.memo-view-ink{position:absolute;pointer-events:none;}
 .memo-view-del{display:block;margin:18px 0 0 auto;border:none;background:none;font-family:var(--hand);font-size:14px;color:var(--ink3);text-decoration:underline;text-underline-offset:3px;}
 .memo-view-del:hover{color:var(--red);}
 @media(max-width:640px){
@@ -1073,7 +1086,16 @@ else if(new URLSearchParams(location.search).has('shell')){
       </label>
     </div>
     <div class="memo-pane memo-text-pane">
-      <textarea id="memo-body" maxlength="2000" placeholder="이날의 이야기를 적어 보세요" aria-label="추억 글" spellcheck="false"></textarea>
+      <div class="memo-scroll" id="memo-scroll">
+        <div class="memo-paper" id="memo-paper">
+          <textarea id="memo-body" maxlength="2000" placeholder="이날의 이야기를 적어 보세요 (펜으로 바로 써도 돼요)" aria-label="추억 글" spellcheck="false"></textarea>
+          <canvas class="memo-ink" id="memo-ink" aria-hidden="true"></canvas>
+        </div>
+      </div>
+      <div class="memo-ink-tools" id="memo-ink-tools" hidden>
+        <button type="button" id="memo-ink-undo">되돌리기</button>
+        <button type="button" id="memo-ink-clear">손글씨 지우기</button>
+      </div>
     </div>
   </div>
   <div class="memo-edit-actions"><button type="button" class="memo-save" id="memo-save">저장하기</button></div>
@@ -1085,7 +1107,10 @@ else if(new URLSearchParams(location.search).has('shell')){
   <div class="memo-view-photos" id="memo-view-photos"></div>
   <article class="memo-view-paper" id="memo-view-paper">
     <div class="memo-view-meta" id="memo-view-meta"></div>
-    <div class="memo-view-body" id="memo-view-body"></div>
+    <div class="memo-view-sheet" id="memo-view-sheet">
+      <div class="memo-view-body" id="memo-view-body"></div>
+      <canvas class="memo-view-ink" id="memo-view-ink" aria-hidden="true" hidden></canvas>
+    </div>
     <button type="button" class="memo-view-del" id="memo-view-del" hidden>이 추억 지우기</button>
   </article>
 </div>
@@ -2056,7 +2081,7 @@ function closeNote(silent){
 async function loadNoteMemos(){
   if(!sb||!couple||!openNote){noteMemos=[];renderMemos();return;}
   var id=openNote.id;
-  var r=await sb.from('memories').select('id,author_id,photos,body,created_at').eq('notebook_id',id).order('created_at');
+  var r=await sb.from('memories').select('id,author_id,photos,body,ink,created_at').eq('notebook_id',id).order('created_at');
   if(r.error) throw r.error;
   await signPaths(r.data.map(function(m){return m.photos[0];}));
   if(!openNote||openNote.id!==id) return;   // 그사이 다른 노트로 바뀜
@@ -2126,15 +2151,17 @@ document.getElementById('note-new-form').addEventListener('submit',async functio
 // --- 추억 쓰기 ---
 var MEMO_MAX_PHOTOS=10;
 var memoDraft=[];   // [{blob, type, ext, url}] 고른 순서대로, 첫 장이 대표
-function memoDirty(){return memoDraft.length>0||!!document.getElementById('memo-body').value.trim();}
+function memoDirty(){return memoDraft.length>0||memoInk.length>0||!!document.getElementById('memo-body').value.trim();}
 function openMemoEditor(){
   if(!me||!couple||!openNote) return;
   clearMemoDraft();
   document.getElementById('memo-body').value='';
   setMemoMsg('');
   document.getElementById('memo-editor').hidden=false;
+  document.getElementById('memo-scroll').scrollTop=0;
+  layoutMemoPaper();
 }
-function clearMemoDraft(){memoDraft.forEach(function(d){URL.revokeObjectURL(d.url);});memoDraft=[];renderMemoThumbs();}
+function clearMemoDraft(){memoDraft.forEach(function(d){URL.revokeObjectURL(d.url);});memoDraft=[];renderMemoThumbs();memoInk=[];memoInkChanged();}
 async function closeMemoEditor(){
   if(memoSaving) return;
   if(memoDirty()&&!await askConfirm('쓰던 사진과 글은 저장되지 않아요.','그만 쓸까요?')) return;
@@ -2171,18 +2198,139 @@ document.getElementById('memo-file').addEventListener('change',async function(){
   if(skipped) setMemoMsg(skipped+'장은 10MB가 넘어서 뺐어요.');
   renderMemoThumbs();
 });
+// --- 손글씨: 애플펜슬·갤럭시 S펜이 종이에 닿으면 그대로 잉크로 남김. 손가락은 스크롤, 키보드 입력은 그대로 ---
+// 한 획 = [x,y,필압, x,y,필압, ...] (종이 왼쪽 위 기준 px). 저장할 때 종이 너비(w)를 같이 남겨서 보는 화면 크기에 맞춰 줄임
+var MEMO_INK_MAX=15000;   // 전체 점 수 한도 (저장 크기를 수백 KB 안으로)
+var memoInk=[],inkStroke=null,inkPointer=null,inkErasing=false;
+function inkPoints(){return memoInk.reduce(function(n,s){return n+s.length/3;},0);}
+function inkWidth(p){return 1.1+2.6*(p>0?p:.5);}   // 필압을 못 주는 펜은 중간 굵기
+// 점 사이를 중간점 기준 곡선으로 이어서 각지지 않게. 획의 i번째 점이 들어올 때마다 그 앞 구간만 그림 (다시 그릴 때도 같은 순서)
+function inkSeg(ctx,s,i){
+  var n=s.length/3;
+  ctx.beginPath();
+  if(n===1){ctx.arc(s[0],s[1],inkWidth(s[2])/2,0,Math.PI*2);ctx.fill();return;}
+  var j=(i-1)*3,x0=i===1?s[0]:(s[j-3]+s[j])/2,y0=i===1?s[1]:(s[j-2]+s[j+1])/2;
+  ctx.lineWidth=inkWidth((s[j+2]+s[j+5])/2);
+  ctx.moveTo(x0,y0);
+  ctx.quadraticCurveTo(s[j],s[j+1],(s[j]+s[j+3])/2,(s[j+1]+s[j+4])/2);
+  if(i===n-1) ctx.lineTo(s[j+3],s[j+4]);   // 마지막 점까지
+  ctx.stroke();
+}
+function inkCtx(cv,cssW,cssH,scale){
+  var dpr=Math.min(window.devicePixelRatio||1,3);
+  cv.width=Math.round(cssW*dpr);cv.height=Math.round(cssH*dpr);
+  cv.style.width=cssW+'px';cv.style.height=cssH+'px';
+  var ctx=cv.getContext('2d');
+  ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);
+  ctx.lineCap=ctx.lineJoin='round';
+  ctx.strokeStyle=ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()||'#2E2925';
+  return ctx;
+}
+function inkDrawAll(ctx,strokes){strokes.forEach(function(s){for(var i=1,n=s.length/3;i<Math.max(n,2);i++) inkSeg(ctx,s,i);});}
+function inkBottom(strokes){var b=0;strokes.forEach(function(s){for(var k=1;k<s.length;k+=3) if(s[k]>b) b=s[k];});return b;}
+// 글 줄 수나 손글씨 맨 아래에 맞춰 종이 길이를 늘리고, 캔버스도 그 크기로 다시 그림 (아래로 두 줄은 늘 비워 둠)
+function layoutMemoPaper(){
+  var ta=document.getElementById('memo-body'),sc=document.getElementById('memo-scroll'),cv=document.getElementById('memo-ink');
+  var top=sc.scrollTop;
+  ta.style.height='auto';
+  var h=Math.ceil(Math.max(ta.scrollHeight,sc.clientHeight,inkBottom(memoInk)+58));
+  ta.style.height=h+'px';
+  sc.scrollTop=top;   // 잠깐 줄어든 사이 스크롤이 맨 위로 튀지 않게
+  inkDrawAll(inkCtx(cv,ta.offsetWidth,h,1),memoInk);
+}
+function memoInkChanged(){
+  document.getElementById('memo-ink-tools').hidden=!memoInk.length;
+  if(!document.getElementById('memo-editor').hidden) layoutMemoPaper();
+}
+function inkPos(e){var r=document.getElementById('memo-paper').getBoundingClientRect();return [Math.round((e.clientX-r.left)*10)/10,Math.round((e.clientY-r.top)*10)/10];}
+// 지우개(S펜 옆 버튼, 지우개 끝)로 문지르면 닿은 획을 통째로 지움
+function inkErase(x,y){
+  var before=memoInk.length;
+  memoInk=memoInk.filter(function(s){for(var k=0;k<s.length;k+=3) if(Math.abs(s[k]-x)<10&&Math.abs(s[k+1]-y)<10) return false;return true;});
+  if(memoInk.length!==before) memoInkChanged();
+}
+(function(){
+  var paper=document.getElementById('memo-paper'),ctx=null;
+  paper.addEventListener('pointerdown',function(e){
+    if(e.pointerType!=='pen'||inkPointer!==null) return;
+    e.preventDefault();   // 펜이 닿아도 글 칸에 커서·키보드가 뜨지 않게
+    inkPointer=e.pointerId;
+    try{paper.setPointerCapture(e.pointerId);}catch(_){}
+    var p=inkPos(e);
+    inkErasing=e.button===5||e.button===2||(e.buttons&34)>0;
+    if(inkErasing){inkErase(p[0],p[1]);return;}
+    if(inkPoints()>=MEMO_INK_MAX){setMemoMsg('손글씨는 이만큼까지만 남길 수 있어요.');return;}
+    inkStroke=[p[0],p[1],Math.round(e.pressure*100)/100];
+    memoInk.push(inkStroke);
+    ctx=document.getElementById('memo-ink').getContext('2d');
+    inkSeg(ctx,inkStroke,0);
+  });
+  paper.addEventListener('pointermove',function(e){
+    if(e.pointerId!==inkPointer) return;
+    var evs=e.getCoalescedEvents?e.getCoalescedEvents():[];
+    if(!evs.length) evs=[e];
+    evs.forEach(function(ev){
+      var p=inkPos(ev);
+      if(inkErasing){inkErase(p[0],p[1]);return;}
+      if(!inkStroke) return;
+      var j=inkStroke.length-3,dx=p[0]-inkStroke[j],dy=p[1]-inkStroke[j+1];
+      if(dx*dx+dy*dy<2.25) return;   // 1.5px 안쪽 떨림은 버려서 점 수를 아낌
+      inkStroke.push(p[0],p[1],Math.round(ev.pressure*100)/100);
+      inkSeg(ctx,inkStroke,inkStroke.length/3-1);
+    });
+  });
+  function end(e){
+    if(e.pointerId!==inkPointer) return;
+    inkPointer=null;inkErasing=false;
+    if(inkStroke){inkStroke=null;memoInkChanged();}   // 끝점까지 다시 그리고, 아래쪽에 쓰면 종이를 늘림
+  }
+  paper.addEventListener('pointerup',end);
+  paper.addEventListener('pointercancel',end);
+  // 펜 터치로 화면이 스크롤되거나 아이패드 '손글씨 입력(Scribble)'이 글자로 바꾸지 않게 터치 기본 동작을 막음. 손가락은 그대로 둠
+  function stopPen(e){
+    var pen=inkPointer!==null||Array.prototype.some.call(e.changedTouches,function(t){return t.touchType==='stylus';});
+    if(pen&&e.cancelable) e.preventDefault();
+  }
+  paper.addEventListener('touchstart',stopPen,{passive:false});
+  paper.addEventListener('touchmove',stopPen,{passive:false});
+  document.getElementById('memo-body').addEventListener('input',layoutMemoPaper);
+  document.getElementById('memo-ink-undo').onclick=function(){memoInk.pop();memoInkChanged();};
+  document.getElementById('memo-ink-clear').onclick=async function(){
+    if(await askConfirm('펜으로 쓴 손글씨가 모두 지워져요.','손글씨를 지울까요?')){memoInk=[];memoInkChanged();}
+  };
+  window.addEventListener('resize',function(){
+    if(!document.getElementById('memo-editor').hidden) layoutMemoPaper();
+    if(viewingMemo) renderMemoInk(viewingMemo.ink);
+  });
+})();
+// 보기 화면: 쓸 때 글이 시작하던 자리(종이 왼쪽 24px, 위 10px)를 글 상자 왼쪽 위에 맞춰 겹침. 화면이 더 좁으면 비율대로 줄임
+function renderMemoInk(ink){
+  var sheet=document.getElementById('memo-view-sheet'),cv=document.getElementById('memo-view-ink');
+  var strokes=ink&&Array.isArray(ink.s)?ink.s.filter(function(s){return Array.isArray(s)&&s.length>=3&&s.length%3===0&&s.every(Number.isFinite);}):[];
+  var w=ink&&Number(ink.w);
+  sheet.classList.toggle('has-ink',strokes.length>0);
+  sheet.style.minHeight='';
+  if(!strokes.length||!(w>44)){cv.hidden=true;cv.width=cv.height=0;return;}
+  var k=Math.min(1,sheet.clientWidth/(w-44)),h=inkBottom(strokes)+20;
+  cv.hidden=false;
+  cv.style.left=(-24*k)+'px';cv.style.top=(-10*k)+'px';
+  sheet.style.minHeight=Math.ceil((h-10)*k)+'px';
+  inkDrawAll(inkCtx(cv,w*k,h*k,k),strokes);
+}
 var memoSaving=false;
 document.getElementById('memo-save').addEventListener('click',async function(){
   if(memoSaving||!sb||!me||!couple||!openNote) return;
   if(!memoDraft.length){setMemoMsg('사진을 한 장 이상 넣어 주세요.');return;}
+  if(inkPointer!==null) return;   // 쓰는 중인 획이 끝난 뒤에
   var btn=this,note=openNote,body=document.getElementById('memo-body').value.trim().slice(0,2000),paths=[];
+  var ink=memoInk.length?{w:document.getElementById('memo-paper').offsetWidth,s:memoInk}:null;
   memoSaving=true;btn.disabled=true;setMemoMsg('');
   try{
     for(var i=0;i<memoDraft.length;i++){
       btn.textContent='올리는 중… ('+(i+1)+'/'+memoDraft.length+')';
       paths.push(await uploadImage('memo_',memoDraft[i]));
     }
-    var ins=await sb.from('memories').insert({couple_id:couple.id,notebook_id:note.id,photos:paths,body:body});
+    var ins=await sb.from('memories').insert({couple_id:couple.id,notebook_id:note.id,photos:paths,body:body,ink:ink});
     if(ins.error) throw ins.error;
     document.getElementById('memo-editor').hidden=true;
     clearMemoDraft();
@@ -2214,6 +2362,7 @@ async function openMemoView(m,from){
   document.getElementById('memo-view-del').hidden=!(me&&m.author_id===me.id);
   var v=document.getElementById('memo-view');
   v.hidden=false;box.scrollTop=box.scrollLeft=0;document.getElementById('memo-view-paper').scrollTop=0;
+  renderMemoInk(m.ink);
   if(!canAnimate()) return;
   // 누른 폴라로이드 자리에서 사진 묶음이 왼쪽(좁은 화면은 위쪽) 제자리로 빠지고, 종이가 뒤따라 들어옴
   var r=from&&from.getBoundingClientRect(),b=box.getBoundingClientRect();

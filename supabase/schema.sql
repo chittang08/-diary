@@ -107,7 +107,7 @@ create table public.notebooks (
   created_by  uuid default auth.uid() references auth.users(id) on delete set null,   -- 만든 사람이 탈퇴해도 노트는 남김
   created_at  timestamptz not null default now()
 );
--- 추억 하나 = 사진 여러 장(첫 장이 대표) + 글
+-- 추억 하나 = 사진 여러 장(첫 장이 대표) + 글 + 펜 손글씨
 create table public.memories (
   id           uuid primary key default gen_random_uuid(),
   couple_id    uuid not null references public.couples(id) on delete cascade,
@@ -115,6 +115,7 @@ create table public.memories (
   author_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
   photos       text[] not null check (cardinality(photos) between 1 and 10),   -- photos 버킷 경로
   body         text not null default '' check (char_length(body) <= 2000),
+  ink          jsonb check (ink is null or (jsonb_typeof(ink->'s') = 'array' and jsonb_typeof(ink->'w') = 'number' and octet_length(ink::text) <= 400000)),   -- 펜 손글씨: {w: 쓸 때 종이 너비(px), s: [[x,y,필압, ...], ...]}
   created_at   timestamptz not null default now()
 );
 create index notebooks_couple_idx on public.notebooks (couple_id);
