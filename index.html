@@ -310,20 +310,26 @@ body.cover-on{overflow:hidden;}
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M1 4C14 1.6 30 5.4 47 3.3S80 1.9 99 3.7' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat;
   transform:scaleX(0);transform-origin:left;transition:transform .32s ease;}
 .cal-dday:hover .dday-btn::after,.cal-dday.open .dday-btn::after{transform:scaleX(1);}
-.dday-list{position:absolute;left:-8px;top:100%;min-width:200px;margin:0;padding:7px 13px 8px;list-style:none;border:1px solid var(--pencil);border-radius:2px;
+.dday-list{position:absolute;left:-8px;top:100%;min-width:212px;padding:6px 11px 4px 13px;border:1px solid var(--pencil);border-radius:2px;
   background:var(--grain-paper),#FFFDF6;box-shadow:0 1px 2px rgba(70,52,36,.12),0 12px 20px -14px rgba(70,52,36,.55);
   opacity:0;visibility:hidden;transform:rotate(-1deg) translateY(-4px);transition:opacity .18s,transform .18s,visibility 0s .18s;}
 .cal-dday:hover .dday-list,.cal-dday.open .dday-list{opacity:1;visibility:visible;transform:rotate(-1deg);transition:opacity .18s,transform .18s;}
-.dday-list li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:baseline;padding:5px 0;border-bottom:1px dashed var(--pencil);
+.dl-start,.dday-scroll li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:baseline;padding:5px 0;
   font-family:var(--hand);font-size:14px;color:var(--ink);white-space:nowrap;}
-.dday-list li:last-child{border-bottom:none;}
+.dl-start{color:var(--ink3);border-bottom:1px solid var(--pencil);}
+/* 기념일은 15주년까지 다 넣고 6줄만 보임. 휠·손가락으로 내림. 아래 끝이 아니면 흐려져서 더 있다는 게 보임 */
+.dday-scroll{margin:0;padding:0 10px 0 0;list-style:none;max-height:214px;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:rgba(120,100,80,.35) transparent;
+  -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 28px),transparent);}
+.dday-scroll.at-end{-webkit-mask-image:none;mask-image:none;}
+.dday-scroll li{border-bottom:1px dashed var(--pencil);}
+.dday-scroll li:last-child{border-bottom:none;}
 .dday-list .dl-name{font-weight:700;}
+.dl-start .dl-name{font-weight:400;}
 .dday-list .dl-date{font-size:13px;color:var(--ink2);}
 .dday-list .dl-left{font-size:13px;color:var(--rose-deep);text-align:right;}
-.dday-list li.dl-start{color:var(--ink3);}
-.dday-list li.dl-start .dl-name{font-weight:400;}
-.dday-list li.dl-today .dl-left{font-weight:700;}
-.dday-list li.dl-empty{display:block;white-space:normal;font-size:13px;color:var(--ink2);line-height:1.5;}
+.dday-scroll li.dl-today .dl-left{font-weight:700;}
+.dl-empty{font-family:var(--hand);font-size:13px;color:var(--ink2);line-height:1.5;padding:4px 0 6px;}
 .dl-set{border:none;background:none;padding:4px 0 0;font-family:var(--hand);font-size:14px;color:var(--rose-deep);cursor:pointer;}
 @media (max-width:480px){.cal-dday{top:62px;}}   /* 폰은 달력 머리가 좁아 연도 밑에 두면 네 자리(D+1000일~)부터 ‹ 와 부딪힘 → 화살표 줄 아래 DECEMBER 왼쪽으로 */
 .cal-title-row{display:flex;align-items:center;justify-content:center;gap:10px;}
@@ -489,8 +495,35 @@ body.cover-on{overflow:hidden;}
 .set-sub{font-size:13px;color:var(--ink3);margin-bottom:12px;line-height:1.5;}
 #font-msg:empty,#start-msg:empty{display:none;}
 .start-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:14px;}
-.start-input{min-height:44px;padding:6px 12px;border:1px solid var(--pencil);border-radius:4px;background:#FFFEF9;font-family:var(--hand);font-size:18px;color:var(--ink);}
+/* 시작한 날 고르기: 브라우저 기본 달력 대신 다이어리 종이 달력 (형광펜 날짜 + 마스킹테이프 붙은 줄 종이) */
+.start-pick{min-height:44px;border:none;padding:2px 8px;font-family:var(--hand);font-size:24px;font-weight:700;line-height:1.2;color:var(--ink);cursor:pointer;border-radius:0;
+  background:linear-gradient(180deg,transparent 58%,rgba(247,219,132,.5) 58%,rgba(247,219,132,.5) 92%,transparent 92%);}
+.start-pick:hover,.start-pick[aria-expanded="true"]{background:linear-gradient(180deg,transparent 58%,rgba(247,219,132,.8) 58%,rgba(247,219,132,.8) 92%,transparent 92%);}
+.start-pick.unset{font-size:19px;font-weight:400;color:var(--ink2);}
 .start-now{font-family:var(--hand);font-size:18px;color:var(--rose-deep);}
+.sp-card{position:relative;width:min(330px,100%);margin:4px 0 6px;padding:22px 14px 10px;border-radius:6px;transform:rotate(-.6deg);
+  background:var(--grain-paper),var(--rule-soft),linear-gradient(180deg,#FFFCF4,#FBF4E4);
+  box-shadow:0 0 0 1px rgba(94,74,54,.12),0 18px 30px -22px rgba(40,25,15,.6);}
+.sp-card::before{content:'';position:absolute;top:-8px;left:50%;width:76px;height:18px;margin-left:-38px;transform:rotate(-2.5deg);pointer-events:none;
+  background:repeating-linear-gradient(112deg,rgba(245,199,209,.92) 0 7px,rgba(255,243,245,.94) 7px 14px);box-shadow:0 3px 6px -2px rgba(90,64,56,.22);}
+.sp-head{position:relative;display:flex;justify-content:center;align-items:center;min-height:36px;margin-bottom:6px;}
+.sp-year-wrap{top:50%;transform:translateY(-50%);}
+.sp-title{display:flex;align-items:center;gap:4px;}
+.sp-month{min-width:58px;padding:0 6px;text-align:center;font-family:var(--hand);font-size:26px;font-weight:700;line-height:1;color:var(--ink);
+  background:linear-gradient(180deg,transparent 56%,rgba(247,219,132,.5) 56%,rgba(247,219,132,.5) 94%,transparent 94%);}
+.sp-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:2px;text-align:center;}
+.sp-dow{padding:2px 0 5px;margin-bottom:3px;border-bottom:1.4px solid var(--pencil-dark);font-family:var(--hand);font-size:13px;color:var(--ink2);}
+.sp-dow.sun,.sp-day.sun{color:var(--rose-deep);}
+.sp-dow.sat,.sp-day.sat{color:var(--blue);}
+.sp-day{height:40px;border:1.8px solid transparent;background:none;padding:0;font-family:var(--hand);font-size:17px;color:var(--ink);cursor:pointer;
+  border-radius:50% 46% 54% 48% / 52% 50% 46% 50%;-webkit-tap-highlight-color:transparent;}
+.sp-day:hover:not(:disabled){background:rgba(246,201,210,.25);}
+.sp-day:disabled{opacity:.22;cursor:default;}
+.sp-day.today{text-decoration:underline;text-decoration-color:rgba(232,140,160,.7);text-underline-offset:4px;}
+.sp-day[aria-pressed="true"]{border-color:var(--rose);color:var(--rose-deep);font-weight:700;transform:rotate(-4deg);}
+.sp-foot{display:flex;justify-content:space-between;margin-top:6px;}
+.sp-link{min-height:36px;border:none;background:none;padding:4px 2px;font-family:var(--hand);font-size:16px;color:var(--ink2);cursor:pointer;text-underline-offset:4px;}
+.sp-link:hover{color:var(--rose-deep);text-decoration:underline;}
 #set-start{margin-bottom:22px;}
 .font-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;}
 .font-card{display:block;width:100%;text-align:left;border:none;color:var(--ink);cursor:pointer;border-radius:6px;padding:12px 16px 14px 22px;
@@ -920,7 +953,7 @@ else if(new URLSearchParams(location.search).has('shell')){
         </div>
         <div class="cal-dday" id="cal-dday" hidden>
           <button type="button" class="dday-btn" id="dday-btn" onclick="ddayTap()" aria-controls="dday-list" aria-expanded="false"></button>
-          <ol class="dday-list" id="dday-list" aria-label="다가오는 기념일"></ol>
+          <div class="dday-list" id="dday-list"></div>
         </div>
         <div class="cal-title-row">
           <button type="button" class="cal-nav" id="cal-prev" onclick="calMove(-1)" aria-label="지난달">‹</button>
@@ -1017,8 +1050,29 @@ else if(new URLSearchParams(location.search).has('shell')){
         <h3 class="set-h">우리가 시작한 날</h3>
         <p class="set-sub">이 날을 1일로 세서 달력에 D+일과 100일·1주년을 보여줘요. 둘 중 누가 바꿔도 같이 바뀌어요.</p>
         <div class="start-row">
-          <input type="date" id="start-date" class="start-input" min="2000-01-01" onchange="saveStartDate(this.value)" aria-label="우리가 시작한 날">
+          <button type="button" class="start-pick" id="start-pick" onclick="toggleStartPicker()" aria-controls="start-picker" aria-expanded="false"></button>
           <span class="start-now" id="start-now"></span>
+        </div>
+        <div class="sp-card" id="start-picker" hidden>
+          <div class="sp-head">
+            <div class="cal-year-wrap sp-year-wrap">
+              <span class="cal-year" id="sp-year"></span>
+              <div class="cal-year-nav">
+                <button type="button" id="sp-year-up" onclick="spMove(12)" aria-label="다음 해">▲</button>
+                <button type="button" id="sp-year-down" onclick="spMove(-12)" aria-label="지난 해">▼</button>
+              </div>
+            </div>
+            <div class="sp-title">
+              <button type="button" class="cal-nav" id="sp-prev" onclick="spMove(-1)" aria-label="지난달">‹</button>
+              <span class="sp-month" id="sp-month"></span>
+              <button type="button" class="cal-nav" id="sp-next" onclick="spMove(1)" aria-label="다음달">›</button>
+            </div>
+          </div>
+          <div class="sp-grid" id="sp-grid"></div>
+          <div class="sp-foot">
+            <button type="button" class="sp-link" id="sp-clear" onclick="pickStartDay(null)">날짜 지우기</button>
+            <button type="button" class="sp-link" onclick="toggleStartPicker(false)">닫기</button>
+          </div>
         </div>
         <p class="set-sub" id="start-msg" role="status" style="color:var(--rose-deep)"></p>
       </div>
@@ -3102,13 +3156,18 @@ function dAddYears(k,n){   // 2월 29일에 시작했으면 평년 기념일은 
   var y=+k.slice(0,4)+n,m=+k.slice(5,7)-1,d=+k.slice(8,10);
   return dKey(Date.UTC(y,m,Math.min(d,new Date(Date.UTC(y,m+1,0)).getUTCDate())));
 }
-// 오늘(포함) 이후 기념일을 날짜순으로: 100일 단위 + 해마다 주년
-function ddayMilestones(start,today,count){
-  var ms=[];
-  for(var n=100;n<=10000;n+=100) ms.push([n+'일',dKey(dKeyMs(start)+(n-1)*864e5)]);
-  for(var y=1;y<=50;y++) ms.push([y+'주년',dAddYears(start,y)]);
-  return ms.filter(function(m){return m[1]>=today;}).sort(function(a,b){return a[1]<b[1]?-1:a[1]>b[1]?1:0;}).slice(0,count);
+// 오늘(포함)부터 15주년까지의 기념일을 날짜순으로: 1000일까지는 100일마다, 그 뒤엔 1000일마다 + 해마다 주년.
+// 15주년이 이미 지났으면 다음 기념일 6개
+function ddayMilestones(start,today){
+  var ms=[],day=function(n){return [n+'일',dKey(dKeyMs(start)+(n-1)*864e5)];};
+  for(var n=100;n<=1000;n+=100) ms.push(day(n));
+  for(n=2000;n<=20000;n+=1000) ms.push(day(n));
+  for(var y=1;y<=60;y++) ms.push([y+'주년',dAddYears(start,y)]);
+  ms=ms.filter(function(m){return m[1]>=today;}).sort(function(a,b){return a[1]<b[1]?-1:a[1]>b[1]?1:0;});
+  var end=dAddYears(start,15);
+  return today<=end?ms.filter(function(m){return m[1]<=end;}):ms.slice(0,6);
 }
+function ddayScrollEnd(el){el.classList.toggle('at-end',el.scrollTop+el.clientHeight>=el.scrollHeight-2);}
 function ddayFmt(k){return k.replace(/-/g,'.')+' ('+CAL_DOW_KO[new Date(dKeyMs(k)).getUTCDay()]+')';}
 function renderDday(){
   var box=document.getElementById('cal-dday'),btn=document.getElementById('dday-btn'),list=document.getElementById('dday-list');
@@ -3119,17 +3178,19 @@ function renderDday(){
   if(!start){
     btn.textContent='D+?';
     btn.setAttribute('aria-label','우리가 시작한 날 정하기');
-    list.innerHTML='<li class="dl-empty">시작한 날을 정하면<br>100일·1주년이 여기 보여요<br><button type="button" class="dl-set" onclick="openStartSetting()">설정에서 정하기 →</button></li>';
+    list.innerHTML='<div class="dl-empty">시작한 날을 정하면<br>100일·1주년이 여기 보여요<br><button type="button" class="dl-set" onclick="openStartSetting()">설정에서 정하기 →</button></div>';
     return;
   }
   var n=dDiff(start,today);
   btn.innerHTML=n>=0?'D+<b>'+(n+1)+'</b>일':'D-<b>'+(-n)+'</b>';
   btn.setAttribute('aria-label',n>=0?'오늘 '+(n+1)+'일째, 다가오는 기념일 보기':'시작까지 '+(-n)+'일, 다가오는 기념일 보기');
-  list.innerHTML='<li class="dl-start"><span class="dl-name">시작한 날</span><span class="dl-date">'+ddayFmt(start)+'</span><span class="dl-left"></span></li>'
-    +ddayMilestones(start,today,6).map(function(m){
+  list.innerHTML='<div class="dl-start"><span class="dl-name">시작한 날</span><span class="dl-date">'+ddayFmt(start)+'</span><span></span></div>'
+    +'<ol class="dday-scroll" aria-label="다가오는 기념일" onscroll="ddayScrollEnd(this)">'
+    +ddayMilestones(start,today).map(function(m){
       var left=dDiff(today,m[1]);
       return '<li'+(left===0?' class="dl-today"':'')+'><span class="dl-name">'+m[0]+'</span><span class="dl-date">'+ddayFmt(m[1])+'</span><span class="dl-left">'+(left===0?'오늘!':'D-'+left)+'</span></li>';
-    }).join('');
+    }).join('')+'</ol>';
+  ddayScrollEnd(list.querySelector('.dday-scroll'));
 }
 // 터치는 마우스처럼 갖다 댈 수 없어서 누르면 열고 닫음. 날짜가 없으면 설정으로
 function ddayTap(){
@@ -3150,24 +3211,63 @@ function openStartSetting(){ddayClose();flipTo('settings');}
 function renderStartSetting(){
   var box=document.getElementById('set-start');
   box.hidden=!(me&&couple&&!isSolo());
-  if(box.hidden) return;
-  var input=document.getElementById('start-date'),start=couple.started_on,today=calKey(new Date());
-  input.max=today;
-  if(document.activeElement!==input) input.value=start||'';
+  if(box.hidden){toggleStartPicker(false);return;}
+  var start=couple.started_on,today=calKey(new Date()),pick=document.getElementById('start-pick');
+  pick.classList.toggle('unset',!start);
+  pick.textContent=start?(+start.slice(0,4))+'년 '+(+start.slice(5,7))+'월 '+(+start.slice(8,10))+'일 ('+CAL_DOW_KO[new Date(dKeyMs(start)).getUTCDay()]+')':'✎ 날짜 고르기';
   document.getElementById('start-now').textContent=start&&start<=today?'오늘 '+(dDiff(start,today)+1)+'일째':'';
+  document.getElementById('sp-clear').hidden=!start;
+}
+// 종이 달력: 2000년 1월 ~ 이번 달. 오늘 뒤 날짜는 못 고름
+var spY,spM;
+function toggleStartPicker(on){
+  var card=document.getElementById('start-picker');
+  if(on===undefined) on=card.hidden;
+  card.hidden=!on;
+  document.getElementById('start-pick').setAttribute('aria-expanded',on);
+  if(!on||!couple) return;
+  var k=couple.started_on||calKey(new Date());
+  spY=+k.slice(0,4);spM=+k.slice(5,7)-1;
+  renderStartPicker();
+}
+function spMove(d){
+  var t=new Date(),m=Math.min(t.getFullYear()*12+t.getMonth(),Math.max(2000*12,spY*12+spM+d));
+  spY=Math.floor(m/12);spM=m%12;
+  renderStartPicker();
+}
+function renderStartPicker(){
+  var t=new Date(),today=calKey(t),cur=t.getFullYear()*12+t.getMonth(),at=spY*12+spM,sel=couple.started_on;
+  document.getElementById('sp-year').textContent=spY;
+  document.getElementById('sp-month').textContent=(spM+1)+'월';
+  document.getElementById('sp-prev').disabled=at<=2000*12;
+  document.getElementById('sp-next').disabled=at>=cur;
+  document.getElementById('sp-year-down').disabled=spY<=2000;
+  document.getElementById('sp-year-up').disabled=spY>=t.getFullYear();
+  var html=CAL_DOW_KO.map(function(d,i){return '<div class="sp-dow'+(i===0?' sun':i===6?' sat':'')+'">'+d+'</div>';}).join('');
+  var first=new Date(spY,spM,1).getDay(),days=new Date(spY,spM+1,0).getDate();
+  for(var i=0;i<first;i++) html+='<span></span>';
+  for(var d=1;d<=days;d++){
+    var key=spY+'-'+String(spM+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),dow=(first+d-1)%7;
+    html+='<button type="button" class="sp-day'+(dow===0?' sun':dow===6?' sat':'')+(key===today?' today':'')+'" data-key="'+key+'"'
+      +' aria-pressed="'+(key===sel)+'" aria-label="'+spY+'년 '+(spM+1)+'월 '+d+'일"'+(key>today?' disabled':'')+' onclick="pickStartDay(this.dataset.key)">'+d+'</button>';
+  }
+  document.getElementById('sp-grid').innerHTML=html;
+}
+async function pickStartDay(key){
+  toggleStartPicker(false);
+  await saveStartDate(key);
 }
 async function saveStartDate(v){
   if(!couple) return;
   var msg=document.getElementById('start-msg'),prev=couple.started_on;
   v=v||null;
-  if(v&&(v>calKey(new Date())||v<'2000-01-01')){msg.textContent='2000년부터 오늘까지만 고를 수 있어요.';document.getElementById('start-date').value=prev||'';return;}
+  if(v&&(v>calKey(new Date())||v<'2000-01-01')){msg.textContent='2000년부터 오늘까지만 고를 수 있어요.';return;}
   couple.started_on=v;
   renderDday();renderStartSetting();
   var r=await sb.from('couples').update({started_on:v}).eq('id',couple.id).select('started_on');
   if(r.error||!r.data||!r.data.length){
     console.error('started_on save:',r.error);
     couple.started_on=prev;
-    document.getElementById('start-date').value=prev||'';
     renderDday();renderStartSetting();
     msg.textContent='저장하지 못했어요. 다시 골라 주세요.';
     return;
