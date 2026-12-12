@@ -19,7 +19,15 @@ if (AS) {
   app.setPath('userData', app.getPath('userData') + '-' + AS);
 }
 
-app.setAppUserModelId('diary.desktop' + (AS ? '.' + AS : ''));
+const AUMID = 'diary.desktop' + (AS ? '.' + AS : '');
+app.setAppUserModelId(AUMID);
+// 윈도우 알림(기념일 등)에 'Electron' 대신 '다이어리'와 앱 아이콘이 보이게 이 사용자 레지스트리에 앱 이름을 적어 둠 (설치 프로그램이 없어서 직접)
+if (process.platform === 'win32') {
+  const key = 'HKCU\\Software\\Classes\\AppUserModelId\\' + AUMID;
+  const reg = (name, val) => require('child_process').execFile('reg', ['add', key, '/v', name, '/t', 'REG_SZ', '/d', val, '/f'], () => {});
+  reg('DisplayName', '다이어리');
+  reg('IconUri', path.join(__dirname, 'icon.ico'));
+}
 if (!app.requestSingleInstanceLock()) app.quit();   // 이미 떠 있으면 새로 띄우지 않음
 else {
   let win = null;
