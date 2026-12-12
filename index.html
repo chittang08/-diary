@@ -3130,6 +3130,7 @@ function renderCoupleHeader(){
   renderFilmBtn();
   renderDday();
   renderStartSetting();
+  annivCheck();
   if(!couple){el.innerHTML='';return;}
   var myNick=(myProfile&&myProfile.nickname)||'나';
   el.innerHTML='';
@@ -3168,6 +3169,26 @@ function ddayMilestones(start,today){
   return today<=end?ms.filter(function(m){return m[1]<=end;}):ms.slice(0,6);
 }
 function ddayScrollEnd(el){el.classList.toggle('at-end',el.scrollTop+el.clientHeight>=el.scrollHeight-2);}
+// 기념일 아침 8시(한국 시간) 알림. 폰·브라우저는 서버(functions/notify-anniversary)가 푸시로 보내지만
+// 컴퓨터용 프로그램(Electron)은 푸시를 못 받아서 여기서 윈도우 알림을 직접 띄움: 켜 두면 8시에, 꺼져 있었으면 그날 처음 켤 때. 기기마다 하루 한 번
+var annivTimer=null;
+function annivCheck(){
+  clearTimeout(annivTimer);
+  if(!IS_FLOAT||!me||!couple||!couple.started_on||isSolo()||!('Notification' in window)) return;
+  var kst=new Date(Date.now()+9*3600e3),today=kst.toISOString().slice(0,10);
+  var next=Date.UTC(kst.getUTCFullYear(),kst.getUTCMonth(),kst.getUTCDate(),8-9);   // 오늘 한국 시간 8시
+  if(kst.getUTCHours()>=8){
+    next+=864e5;
+    var labels=ddayMilestones(couple.started_on,today).filter(function(m){return m[1]===today;}).map(function(m){return m[0];}).join('·');
+    var seen=null;try{seen=localStorage.getItem('anniv-shown');}catch(e){}
+    if(labels&&seen!==today){
+      try{localStorage.setItem('anniv-shown',today);}catch(e){}
+      var n=new Notification('오늘은 우리 '+labels+' ♥',{body:couple.started_on.replace(/-/g,'.')+'부터 함께한 지 '+labels+'이 됐어요. 오늘을 다이어리에 남겨 봐요.',icon:'icon-192.png',tag:'anniv-'+today});
+      n.onclick=function(){window.focus();};
+    }
+  }
+  annivTimer=setTimeout(annivCheck,next-Date.now()+1000);   // 다음 8시에 다시 (켜 둔 채로 며칠 지나도)
+}
 function ddayFmt(k){return k.replace(/-/g,'.')+' ('+CAL_DOW_KO[new Date(dKeyMs(k)).getUTCDay()]+')';}
 function renderDday(){
   var box=document.getElementById('cal-dday'),btn=document.getElementById('dday-btn'),list=document.getElementById('dday-list');

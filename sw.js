@@ -5,15 +5,15 @@ function diaryWindows(){return self.clients.matchAll({type:'window',includeUncon
 
 self.addEventListener('install',function(){self.skipWaiting();});   // 새 버전이 바로 적용되게 (캐시를 안 쓰니 안전)
 
-// 알림 종류(tag): 'chat' = 새 메시지, 'joined' = 짝꿍이 초대 코드로 연결됨
+// 알림 종류(tag): 'chat' = 새 메시지, 'joined' = 짝꿍이 초대 코드로 연결됨, 'anniv' = 오늘이 기념일 (아침 8시)
 self.addEventListener('push',function(e){
   var d={};
   try{d=e.data.json();}catch(err){}
   var tag=d.tag||'chat';
   e.waitUntil(diaryWindows().then(function(list){
     if(tag==='joined') list.forEach(function(c){c.postMessage('refresh');});   // 기다리던 화면이 바로 다이어리로 넘어가게
-    // 대화 알림은 다이어리를 지금 보고 있으면 화면 안 알림이 대신 뜸
-    else if(!PUSH_ALWAYS&&list.some(function(c){return c.focused;})) return;
+    // 대화 알림은 다이어리를 지금 보고 있으면 화면 안 알림이 대신 뜸 (기념일 알림은 항상 띄움)
+    else if(tag==='chat'&&!PUSH_ALWAYS&&list.some(function(c){return c.focused;})) return;
     return self.registration.showNotification(d.title||'다이어리',{body:d.body||'새 메시지가 왔어요',icon:'icon-192.png',tag:tag,renotify:true});
   }));
 });

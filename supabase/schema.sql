@@ -138,6 +138,14 @@ create table public.push_keys (
   private_key  text not null
 );
 
+-- 기념일 푸시를 보낸 날 기록: 같은 날 두 번 안 보내려고 (서버 함수 functions/notify-anniversary 만 읽고 씀)
+create table public.anniversary_pushes (
+  couple_id  uuid not null references public.couples(id) on delete cascade,
+  day        date not null,
+  sent_at    timestamptz not null default now(),
+  primary key (couple_id, day)
+);
+
 create table public.couple_join_attempts (
   user_id       uuid not null references auth.users(id) on delete cascade,
   attempted_at  timestamptz not null default now()
@@ -388,6 +396,7 @@ revoke insert, delete on public.couples, public.couple_members, public.profiles 
 revoke update on public.couple_members from authenticated;
 revoke all on public.couple_join_attempts from anon, authenticated;
 revoke all on public.push_keys from anon, authenticated;
+revoke all on public.anniversary_pushes from anon, authenticated;
 
 -- 수정은 바꿔도 되는 칸만
 revoke update on public.couples, public.profiles, public.entries, public.photos, public.push_subscriptions, public.albums from authenticated;
@@ -444,6 +453,7 @@ alter table public.memories             enable row level security;
 alter table public.messages             enable row level security;
 alter table public.couple_join_attempts enable row level security;   -- 규칙 없음 = 함수 말고는 아무도 못 봄
 alter table public.push_keys            enable row level security;   -- 규칙 없음 = 서버 함수 말고는 아무도 못 봄
+alter table public.anniversary_pushes   enable row level security;   -- 마찬가지
 
 -- profiles: 나와 내 짝꿍 것만 보기, 내 것만 수정
 create policy "profiles: 나와 짝꿍 보기" on public.profiles
@@ -602,3 +612,18 @@ begin
   end loop;
 end
 $$;
+
+-- ---------- 기념일 알림 (매일 아침 8시) ----------
+-- 매일 23:00 UTC = 한국 시간 아침 8시에 functions/notify-anniversary 를 부름. 오늘이 기념일인 커플 두 사람 기기로 푸시를 보냄.
+-- 키는 앱에도 들어 있는 공개 anon 키 (함수가 8시 전이면 건너뛰고, 같은 날은 한 번만 보냄). 같은 이름 잡은 덮어씀.
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+select cron.schedule(
+  'anniversary-push-8am-kst',
+  '0 23 * * *',
+  $$select net.http_post(
+      url := 'https://tzkygyodhfspoxoqoscn.supabase.co/functions/v1/notify-anniversary',
+      headers := jsonb_build_object('Content-Type','application/json','Authorization','Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR6a3lneW9kaGZzcG94b3Fvc2NuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEwNzU2NjUsImV4cCI6MjA5NjY1MTY2NX0.vPEoTqA8TgSvapUm48z2UNpMRDiv2Ww_dS97PiZOqfo'),
+      body := '{}'::jsonb,
+      timeout_milliseconds := 30000)$$
+);
