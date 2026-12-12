@@ -309,11 +309,11 @@ body.cover-on{overflow:hidden;}
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M1 4C14 1.6 30 5.4 47 3.3S80 1.9 99 3.7' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M1 4C14 1.6 30 5.4 47 3.3S80 1.9 99 3.7' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat;
   transform:scaleX(0);transform-origin:left;transition:transform .32s ease;}
-.cal-dday:hover .dday-btn::after,.cal-dday.open .dday-btn::after{transform:scaleX(1);}
+.cal-dday.hover .dday-btn::after,.cal-dday.open .dday-btn::after{transform:scaleX(1);}
 .dday-list{position:absolute;left:-8px;top:100%;min-width:212px;padding:6px 11px 4px 13px;border:1px solid var(--pencil);border-radius:2px;
   background:var(--grain-paper),#FFFDF6;box-shadow:0 1px 2px rgba(70,52,36,.12),0 12px 20px -14px rgba(70,52,36,.55);
   opacity:0;visibility:hidden;transform:rotate(-1deg) translateY(-4px);transition:opacity .18s,transform .18s,visibility 0s .18s;}
-.cal-dday:hover .dday-list,.cal-dday.open .dday-list{opacity:1;visibility:visible;transform:rotate(-1deg);transition:opacity .18s,transform .18s;}
+.cal-dday.hover .dday-list,.cal-dday.open .dday-list{opacity:1;visibility:visible;transform:rotate(-1deg);transition:opacity .18s,transform .18s;}
 .dl-start,.dday-scroll li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:baseline;padding:5px 0;
   font-family:var(--hand);font-size:14px;color:var(--ink);white-space:nowrap;}
 .dl-start{color:var(--ink3);border-bottom:1px solid var(--pencil);}
@@ -3228,6 +3228,10 @@ function ddayClose(){
 }
 document.addEventListener('click',function(e){if(!document.getElementById('cal-dday').contains(e.target)) ddayClose();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape') ddayClose();});
+// 마우스·펜을 대면 열림. 터치는 CSS :hover 가 탭 뒤에도 남아 다시 눌러도 안 닫혀서 빼고 ddayTap 으로만 여닫음
+var ddayBox=document.getElementById('cal-dday');
+ddayBox.addEventListener('pointerenter',function(e){if(e.pointerType!=='touch') ddayBox.classList.add('hover');});
+ddayBox.addEventListener('pointerleave',function(){ddayBox.classList.remove('hover');});
 function openStartSetting(){ddayClose();flipTo('settings');}
 function renderStartSetting(){
   var box=document.getElementById('set-start');
