@@ -3509,7 +3509,7 @@ function canPullRefresh(){
 // 휴대폰·태블릿: 맨 위에서 아래로 끌어당겼다 놓기
 var pullStartY=null,pullDist=0;
 document.addEventListener('touchstart',function(e){
-  if(!canPullRefresh()||!atTop()||e.touches.length!==1||e.target.closest('.chat-list')){pullStartY=null;return;}   // 대화 목록 안에서는 옛 대화로 올라가는 스크롤
+  if(!canPullRefresh()||!atTop()||e.touches.length!==1||e.target.closest('.chat-list,.dday-scroll')){pullStartY=null;return;}   // 대화 목록·기념일 목록 안에서는 그 목록 스크롤
   pullStartY=e.touches[0].clientY;pullDist=0;
 },{passive:true});
 document.addEventListener('touchmove',function(e){
@@ -3528,7 +3528,7 @@ document.addEventListener('touchend',function(){
 // 컴퓨터: 맨 위에서 마우스 휠을 한 번 더 위로 굴리기
 var wheelPull=0,wheelTimer=null;
 window.addEventListener('wheel',function(e){
-  if(!canPullRefresh()||!atTop()||e.deltaY>=0||e.target.closest('.chat-list')){wheelPull=0;return;}
+  if(!canPullRefresh()||!atTop()||e.deltaY>=0||e.target.closest('.chat-list,.dday-scroll')){wheelPull=0;return;}
   wheelPull+=-e.deltaY;
   clearTimeout(wheelTimer);
   wheelTimer=setTimeout(function(){wheelPull=0;if(!refreshing)setPull('');},400);
