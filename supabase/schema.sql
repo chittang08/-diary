@@ -11,6 +11,7 @@
 --   photos                : 사진 정보 (파일은 Storage 'photos' 버킷에 저장). 날짜 사진 또는 앨범 사진
 --   albums                : 사진첩의 앨범(작은 책) 한 권
 --   messages              : 대화 페이지에서 둘이 주고받는 메시지 (고치기·지우기 없음)
+--   plans                 : 달력 날짜의 약속 한 줄 (둘 다 적고 지움, 고치기 없음)
 --   push_subscriptions    : 알림 받을 기기 (Web Push 구독 정보)
 --   push_keys             : 푸시 알림용 열쇠 한 쌍 (알림 보내는 서버 함수 functions/notify-message 만 읽고 씀)
 --   couple_join_attempts  : 초대 코드 틀린 기록 (대입 공격 막기용, 아무도 직접 못 봄)
@@ -118,6 +119,16 @@ create table public.memories (
   ink          jsonb check (ink is null or (jsonb_typeof(ink->'s') = 'array' and jsonb_typeof(ink->'w') = 'number' and octet_length(ink::text) <= 400000)),   -- 펜 손글씨: {w: 쓸 때 종이 너비(px), s: [[x,y,필압, ...], ...]}
   created_at   timestamptz not null default now()
 );
+-- 약속: 달력 날짜에 둘이 같이 적는 한 줄 (시간도 그 줄에 같이 적음, 예: '저녁 7시 영화')
+create table public.plans (
+  id          uuid primary key default gen_random_uuid(),
+  couple_id   uuid not null references public.couples(id) on delete cascade,
+  author_id   uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  plan_date   date not null,
+  title       text not null check (char_length(btrim(title)) between 1 and 50),
+  created_at  timestamptz not null default now()
+);
+create index plans_couple_date_idx on public.plans (couple_id, plan_date);
 create index notebooks_couple_idx on public.notebooks (couple_id);
 create index memories_notebook_idx on public.memories (notebook_id, created_at);
 create index messages_couple_time_idx on public.messages (couple_id, created_at desc);
@@ -408,6 +419,8 @@ grant update (title, cover, sort)          on public.albums             to authe
 revoke all on public.notebooks, public.memories from anon;
 revoke truncate, trigger, references, update on public.notebooks, public.memories from authenticated;   -- 추억 노트·추억은 아직 고치기 없음
 revoke delete on public.notebooks from authenticated;
+revoke all on public.plans from anon;
+revoke truncate, trigger, references, update on public.plans from authenticated;   -- 약속은 고치기 없음 (지우고 다시 적기)
 grant update (p256dh, auth)                on public.push_subscriptions to authenticated;
 
 -- 메시지는 읽기와 보내기만. 보낼 때는 커플·내용만 정할 수 있어서 보낸 사람·시간은 서버가 채움 (위조 불가)
@@ -451,6 +464,7 @@ alter table public.albums               enable row level security;
 alter table public.notebooks            enable row level security;
 alter table public.memories             enable row level security;
 alter table public.messages             enable row level security;
+alter table public.plans                enable row level security;
 alter table public.couple_join_attempts enable row level security;   -- 규칙 없음 = 함수 말고는 아무도 못 봄
 alter table public.push_keys            enable row level security;   -- 규칙 없음 = 서버 함수 말고는 아무도 못 봄
 alter table public.anniversary_pushes   enable row level security;   -- 마찬가지
@@ -488,6 +502,15 @@ create policy "entries: 내 글 수정" on public.entries
 create policy "entries: 내 글 삭제" on public.entries
   for delete to authenticated
   using (author_id = auth.uid() and couple_id = public.my_couple_id());
+
+-- plans(약속): 둘이 같이 하는 약속이라 둘 다 보고 지움. 적을 때는 내 이름으로만
+create policy "plans: 커플이 보기" on public.plans
+  for select to authenticated using (couple_id = public.my_couple_id());
+create policy "plans: 내가 적기" on public.plans
+  for insert to authenticated
+  with check (couple_id = public.my_couple_id() and author_id = auth.uid());
+create policy "plans: 커플이 지우기" on public.plans
+  for delete to authenticated using (couple_id = public.my_couple_id());
 
 -- albums: 둘이 같이 쓰는 사진첩이라 둘 다 만들고 고치고 지움
 create policy "albums: 커플이 보기" on public.albums
