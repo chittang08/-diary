@@ -640,7 +640,7 @@ $$;
 -- 매일 23:00 UTC = 한국 시간 아침 8시에 functions/notify-anniversary 를 부름. 오늘이 기념일인 커플 두 사람 기기로 푸시를 보냄.
 -- 키는 앱에도 들어 있는 공개 anon 키 (함수가 8시 전이면 건너뛰고, 같은 날은 한 번만 보냄). 같은 이름 잡은 덮어씀.
 create extension if not exists pg_cron;
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;   -- public 에 두면 보안 경고. 함수는 어디에 깔든 net 스키마에 생김
 select cron.schedule(
   'anniversary-push-8am-kst',
   '0 23 * * *',
