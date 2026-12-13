@@ -49,7 +49,7 @@ try{var savedHand=handFont(localStorage.getItem('hand-font'));if(savedHand) setH
   --desk:#E7DBC6;--paper:#FCF6E8;--paper2:#FFFCF3;
   --cover-ink:#8E3F49;
   --tab1:#F6C9D2;--tab2:#F6E3B4;--tab3:#CDE1F0;--tab4:#D7E7C8;--tab5:#E4D7EE;
-  --memo-view-dim:.4;   /* 추억 보기 화면 뒤 검정의 진하기 (0~1). 사용자와 보면서 올려 보기로 함 */--rose:#BF6E7E;--rose-deep:#A15A66;
+  --memo-view-dim:.4;   /* 추억 보기 화면 뒤 검정의 진하기 (0~1). 사용자와 보면서 올려 보기로 함 */--rose:#BF6E7E;--rose-deep:#A15A66;--plan-red:#D8453A;
   --hand:'NanumTtobak','Pretendard Variable',system-ui,sans-serif;
   --body:'Pretendard Variable','Pretendard',-apple-system,'Apple SD Gothic Neo',sans-serif;
   --grain-paper:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .24 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
@@ -365,6 +365,9 @@ body.cover-on{overflow:hidden;}
 .cal-day.has-photo .cal-num{background:rgba(255,253,245,.9);box-shadow:0 0 0 1px rgba(94,74,54,.08);}
 .cal-count{position:absolute;right:4px;bottom:4px;z-index:1;font-size:10.5px;font-family:var(--hand);color:var(--ink2);
   background:rgba(255,253,245,.9);border-radius:999px;padding:1px 6px;}
+/* 약속 있는 날: 종이 달력에 빨간 펜으로 날짜를 한 바퀴 두른 것처럼 (끝이 살짝 겹침). 오늘 표시(분홍 테두리)와 따로 그려서 둘 다 보임 */
+.cal-day.has-plan .cal-num::after{content:'';position:absolute;inset:-3px -4px;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 40' preserveAspectRatio='none'%3E%3Cpath d='M33 7C24 1.5 9 3 5 14C1.5 25 11 36.5 24 35C35 33.5 41.5 24 39 14C37 7 30 3.5 20 4.6' fill='none' stroke='%23D8453A' stroke-width='2.4' stroke-linecap='round' stroke-opacity='.9'/%3E%3C/svg%3E") center/100% 100% no-repeat;}
 
 /* ===== 날짜 하나 (사진 보기 · 붙이기) ===== */
 .day-sheet{position:fixed;inset:0;z-index:7000;display:flex;align-items:center;justify-content:center;padding:20px 16px;
@@ -378,6 +381,33 @@ body.cover-on{overflow:hidden;}
 .day-close:hover{color:var(--rose-deep);background:rgba(246,201,210,.45);}
 .day-title{font-family:var(--hand);font-size:26px;font-weight:700;color:var(--ink);line-height:1.2;padding-right:36px;}
 .day-sub{font-family:var(--hand);font-size:14px;color:var(--ink3);margin:3px 0 14px;}
+/* 약속 쪽지: 날짜 창 왼쪽. 옆에 자리가 없으면(폰·앱 창) 저절로 날짜 창 위로 올라감 */
+.day-pair{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:18px 22px;width:min(760px,100%);margin:auto;}
+.day-pair .day-card{margin:0;}
+.plan-card{position:relative;flex:1 1 230px;max-width:480px;box-sizing:border-box;padding:22px 16px 14px;border-radius:4px 7px 5px 6px;transform:rotate(-1.2deg);
+  background:var(--grain-paper),var(--rule-soft),linear-gradient(180deg,#FFFBEA,#FBF1D6);
+  box-shadow:0 0 0 1px rgba(94,74,54,.12),0 24px 40px -26px rgba(40,25,15,.65);}
+.plan-card::before{content:'';position:absolute;top:-8px;left:22px;width:64px;height:18px;transform:rotate(-4deg);pointer-events:none;
+  background:repeating-linear-gradient(112deg,rgba(247,219,132,.92) 0 7px,rgba(255,248,224,.94) 7px 14px);box-shadow:0 3px 6px -2px rgba(90,64,56,.22);}
+.plan-head{font-family:var(--hand);font-size:22px;font-weight:700;line-height:28px;color:var(--plan-red);}
+.plan-list{list-style:none;margin:2px 0 0;padding:0;}
+.plan-item{display:flex;align-items:center;gap:7px;min-height:28px;font-family:var(--hand);font-size:16px;line-height:1.3;color:var(--ink);}
+.plan-item::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:var(--plan-red);opacity:.85;}
+.plan-item .t{flex:1;min-width:0;overflow-wrap:anywhere;padding:4px 0;}
+.plan-item .who{flex:none;font-size:12.5px;color:var(--ink3);}
+.plan-del{flex:none;width:26px;height:26px;border:none;border-radius:50%;background:none;padding:0;color:var(--ink3);font-size:12px;cursor:pointer;}
+.plan-del:hover,.plan-del:focus-visible{color:var(--rose-deep);background:rgba(246,201,210,.45);}
+.plan-empty{font-family:var(--hand);font-size:14.5px;line-height:28px;color:var(--ink3);}
+.plan-add{display:flex;align-items:center;gap:8px;margin-top:4px;}
+.plan-add input{flex:1;min-width:0;border:none;border-bottom:1.4px dashed rgba(70,55,42,.3);border-radius:0;background:transparent;padding:6px 2px;
+  font-family:var(--hand);font-size:16px;color:var(--ink);}
+.plan-add input:focus{outline:none;border-bottom-color:var(--plan-red);background:rgba(255,255,255,.5);}
+.plan-add button{flex:none;border:1.4px solid rgba(161,90,102,.5);border-radius:999px;background:rgba(255,253,245,.7);padding:4px 12px;
+  font-family:var(--hand);font-size:15px;color:var(--rose-deep);cursor:pointer;}
+.plan-add button:hover{background:rgba(246,201,210,.45);}
+.plan-add button:disabled{opacity:.5;cursor:default;}
+.plan-msg{font-family:var(--hand);font-size:13px;color:var(--rose-deep);}
+.plan-msg:empty{display:none;}
 .mood{margin:0 0 16px;padding:10px 12px 12px;border:1.2px dashed rgba(94,74,54,.28);border-radius:10px;background:var(--grain-paper),#FFFDF7;}   /* 불투명: 카드의 노트 줄이 도형을 가로질러 잘려 보이지 않게 */
 .mood-label{font-family:var(--hand);font-size:15px;color:var(--ink2);}
 .mood-shapes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:320px;margin:4px auto 0;}
@@ -1098,6 +1128,17 @@ else if(new URLSearchParams(location.search).has('shell')){
 
 <!-- 날짜 하나: 그날 사진 보기 · 붙이기 -->
 <div id="day-sheet" class="day-sheet" hidden>
+  <div class="day-pair" id="day-pair">
+  <aside class="plan-card" id="plan-card" aria-labelledby="plan-head">
+    <div class="plan-head" id="plan-head">약속</div>
+    <ul class="plan-list" id="plan-list"></ul>
+    <div class="plan-empty" id="plan-empty">아직 약속이 없어요</div>
+    <form class="plan-add" onsubmit="addPlan(event)">
+      <input type="text" id="plan-input" maxlength="50" placeholder="예: 저녁 7시 영화" autocomplete="off" aria-label="약속 적기">
+      <button type="submit" id="plan-save">적기</button>
+    </form>
+    <div class="plan-msg" id="plan-msg" role="status"></div>
+  </aside>
   <div class="day-card" role="dialog" aria-labelledby="day-title">
     <button type="button" class="day-close" onclick="closeDay()" aria-label="닫기">✕</button>
     <div class="day-title" id="day-title"></div>
@@ -1114,6 +1155,7 @@ else if(new URLSearchParams(location.search).has('shell')){
       <span id="day-add-text">+ 사진 붙이기</span>
     </label>
     <div class="day-msg" id="day-msg"></div>
+  </div>
   </div>
 </div>
 <!-- 기분 모양용: 연필 선(떨림 + 종이 결에 걸리는 흑연 알갱이)과 색연필 빗금 -->
@@ -1433,6 +1475,7 @@ function calToday(){var n=new Date();calGo(n.getFullYear(),n.getMonth());}
 // 파일은 Storage 'photos' 버킷의 {커플id}/... 에 올리고, 정보는 photos 표에 저장.
 var monthPhotos={};     // {'YYYY-MM-DD': [{id,storage_path,uploader_id,url}, ...]} 지금 보는 달
 var monthMoods={};      // {'YYYY-MM-DD': {user_id: {id, shape, color}}} 지금 보는 달 (entries 표)
+var monthPlans={};      // {'YYYY-MM-DD': [{id, author_id, plan_date, title}, ...]} 지금 보는 달의 약속 (적은 순서)
 var photoUrlCache={};   // storage_path → {url, exp}
 var SIGN_SECS=7*24*3600;   // 열람 주소 유효 기간 (7일). 화면에 돌아오거나 당겨서 새로고침하면 어차피 새로 받음
 var openDayKey=null;
@@ -1446,20 +1489,24 @@ async function signPaths(paths){
   (r.data||[]).forEach(function(x){if(x.signedUrl&&x.path) photoUrlCache[x.path]={url:x.signedUrl,exp:Date.now()+SIGN_SECS*1000};});
 }
 async function loadMonthPhotos(){
-  if(!sb||!me||!couple){monthPhotos={};monthMoods={};renderMonthPhotos();if(openDayKey)renderDaySheet();return;}
+  if(!sb||!me||!couple){monthPhotos={};monthMoods={};monthPlans={};renderMonthPhotos();if(openDayKey)renderDaySheet();return;}
   // 지역 그릇에 다 담은 뒤 한 번에 바꿔 끼움 (시작할 때 불러오기가 두 번 겹쳐도 사진이 두 번 담기지 않게)
-  var y=calYear,mo=calMonth,photos={},moods={};
+  var y=calYear,mo=calMonth,photos={},moods={},plans={};
   var first=calKey(new Date(calYear,calMonth,1)),last=calKey(new Date(calYear,calMonth+1,0));
   var qs=await Promise.all([
     sb.from('photos').select('id,storage_path,taken_on,uploader_id,caption')
       .eq('couple_id',couple.id).is('album_id',null)   // 앨범 사진은 사진첩에서만
       .gte('taken_on',first).lte('taken_on',last).order('created_at'),
     sb.from('entries').select('id,author_id,entry_date,mood')
-      .eq('couple_id',couple.id).gte('entry_date',first).lte('entry_date',last)
+      .eq('couple_id',couple.id).gte('entry_date',first).lte('entry_date',last),
+    sb.from('plans').select('id,author_id,plan_date,title')
+      .eq('couple_id',couple.id).gte('plan_date',first).lte('plan_date',last).order('created_at')
   ]);
   var r=qs[0];
   if(r.error) throw r.error;
   if(qs[1].error) throw qs[1].error;
+  if(qs[2].error) throw qs[2].error;
+  qs[2].data.forEach(function(p){(plans[p.plan_date]=plans[p.plan_date]||[]).push(p);});
   qs[1].data.forEach(function(e){
     var m=parseMood(e.mood)||{};
     (moods[e.entry_date]=moods[e.entry_date]||{})[e.author_id]={id:e.id,shape:m.shape||null,color:m.color||null};
@@ -1470,7 +1517,7 @@ async function loadMonthPhotos(){
     (photos[p.taken_on]=photos[p.taken_on]||[]).push(p);
   });
   if(y!==calYear||mo!==calMonth) return;   // 그사이 다른 달로 넘겼으면 버림
-  monthPhotos=photos;monthMoods=moods;
+  monthPhotos=photos;monthMoods=moods;monthPlans=plans;
   renderMonthPhotos();
   if(openDayKey) renderDaySheet();
 }
@@ -1478,6 +1525,7 @@ async function loadMonthPhotos(){
 function renderMonthPhotos(){
   document.querySelectorAll('#cal-grid .cal-day').forEach(function(cell){
     cell.querySelectorAll('.cal-pola,.cal-count,.cal-moods').forEach(function(x){x.remove();});
+    cell.classList.toggle('has-plan',!!(monthPlans[cell.dataset.date]||[]).length);   // 앞뒤 달 날짜는 monthPlans 에 없어서 안 그려짐
     if(cell.classList.contains('other')) return;   // 앞뒤 달 날짜는 틀도 없이 흐리게만
     var moods=[moodOf(cell.dataset.date,me&&me.id),moodOf(cell.dataset.date,partner&&partner.id)].filter(function(x){return x&&x.shape;});
     if(moods.length){
@@ -1518,6 +1566,8 @@ function openDay(key){
   openDayKey=key;
   var mine=moodOf(key,me&&me.id);
   moodColor=mine&&mine.color||null;
+  document.getElementById('plan-input').value='';   // 다른 날짜에 쓰던 글이 따라오지 않게
+  setPlanMsg('');
   renderDaySheet();
   document.getElementById('day-sheet').hidden=false;
 }
@@ -1525,6 +1575,56 @@ function closeDay(){
   openDayKey=null;
   document.getElementById('day-sheet').hidden=true;
   setDayMsg('');
+}
+
+// --- 약속: 날짜 창 왼쪽 쪽지. 둘 다 적고 지움, 고치기는 없음 (plans 표) ---
+function setPlanMsg(text){document.getElementById('plan-msg').textContent=text||'';}
+function renderPlans(){
+  var list=monthPlans[openDayKey]||[],ul=document.getElementById('plan-list');
+  document.getElementById('plan-card').hidden=!(me&&couple);
+  ul.innerHTML='';
+  list.forEach(function(p){
+    var li=document.createElement('li');li.className='plan-item';
+    var t=document.createElement('span');t.className='t';t.textContent=p.title;
+    var who=document.createElement('span');who.className='who';who.textContent=nickOf(p.author_id);
+    var del=document.createElement('button');
+    del.type='button';del.className='plan-del';del.textContent='✕';del.setAttribute('aria-label','이 약속 지우기');
+    del.onclick=function(){deletePlan(p);};
+    li.append(t,who,del);
+    ul.appendChild(li);
+  });
+  document.getElementById('plan-empty').hidden=!!list.length;
+}
+var planBusy=false;   // 엔터를 두 번 눌러도 한 번만 적히게
+async function addPlan(e){
+  e.preventDefault();
+  var input=document.getElementById('plan-input'),btn=document.getElementById('plan-save');
+  var title=input.value.trim(),key=openDayKey;
+  if(planBusy||!key||!me||!couple) return;
+  if(!title){setPlanMsg('약속을 한 줄 적어 주세요');input.focus();return;}
+  planBusy=true;btn.disabled=true;setPlanMsg('');
+  try{
+    var r=await sb.from('plans').insert({couple_id:couple.id,plan_date:key,title:title})
+      .select('id,author_id,plan_date,title').single();
+    if(r.error) throw r.error;
+    var l=monthPlans[key]=monthPlans[key]||[];
+    if(!l.some(function(x){return x.id===r.data.id;})) l.push(r.data);   // 그사이 다시 불러온 목록에 이미 있으면 두 번 안 넣음
+    if(openDayKey===key) input.value='';
+    renderMonthPhotos();
+    if(openDayKey===key) renderPlans();
+  }catch(err){
+    console.error('plan add:',err);
+    setPlanMsg('약속을 적지 못했어요. 잠시 뒤 다시 해 주세요');
+  }finally{planBusy=false;btn.disabled=false;}
+}
+async function deletePlan(p){
+  if(!await askConfirm("'"+p.title+"' 약속이 지워져. 되돌릴 수 없어.")) return;
+  var r=await sb.from('plans').delete().eq('id',p.id);
+  if(r.error){console.error('plan delete:',r.error);setPlanMsg('지우지 못했어요. 잠시 뒤 다시 해 주세요');return;}
+  // 그사이 달을 다시 불러왔으면 목록이 새 객체라서 id 로 뺌
+  if(monthPlans[p.plan_date]) monthPlans[p.plan_date]=monthPlans[p.plan_date].filter(function(x){return x.id!==p.id;});
+  renderMonthPhotos();
+  if(openDayKey) renderPlans();
 }
 function setDayMsg(text,ok){var el=document.getElementById('day-msg');el.textContent=text||'';el.className='day-msg'+(ok?' ok':'');}
 function renderDaySheet(){
@@ -1558,8 +1658,10 @@ function renderDaySheet(){
   var add=document.getElementById('day-add');
   add.hidden=!(me&&couple)||locked;
   renderMood();
+  renderPlans();
 }
-document.getElementById('day-sheet').addEventListener('click',function(e){if(e.target===this) closeDay();});
+// 두 쪽지 바깥(어두운 막이나 두 쪽지 사이 빈 곳)을 누르면 닫힘
+document.getElementById('day-sheet').addEventListener('click',function(e){if(e.target===this||e.target.id==='day-pair') closeDay();});
 
 // --- 그날의 기분: 모양(하트·별·세모·동그라미·달·구름·꽃·번개) + 색(빨주노초파). entries.mood 에 'heart:red' 처럼 저장, 한 사람당 하루 하나 ---
 var MOOD_SHAPES={
