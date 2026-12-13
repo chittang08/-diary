@@ -1,0 +1,305 @@
+<!doctype html>
+<!-- 바탕화면 달력 위젯: 컴퓨터용 다이어리 앱(desktop/main.js)이 바탕화면에 붙여 띄우는 작은 달력 (아이콘 3×3칸 크기).
+     날짜 확인, 약속 확인·적기만 함 (지우기·고치기는 다이어리에서). 다이어리와 같은 주소라 로그인을 같이 씀.
+     앱 안에서는 window.diaryWin(desktop/preload.js)으로 책 열기·닫기·쪽지 열 때 창 넓히기를 부탁함. 일반 브라우저에서도 그냥 보임 -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https://tzkygyodhfspoxoqoscn.supabase.co; connect-src 'self' https://tzkygyodhfspoxoqoscn.supabase.co wss://tzkygyodhfspoxoqoscn.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
+<title>다이어리 달력</title>
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" id="hand-css" href="fonts/ttobak.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
+<style>
+:root{
+  --ink:#2E2925;--ink2:#6E6259;--ink3:#A89C8E;--rose:#BF6E7E;--rose-deep:#A15A66;--blue:#5A7FA8;--plan-red:#D8453A;--pencil:rgba(94,74,54,.2);
+  --hand:'NanumTtobak',system-ui,sans-serif;
+  /* index.html 과 같은 종이 결 */
+  --grain-paper:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .24 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  --rule-soft:repeating-linear-gradient(180deg,rgba(88,128,152,0) 0 28px,rgba(88,128,152,.15) 28px 29px);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:var(--hand);color:var(--ink);user-select:none;-webkit-user-select:none;}
+button{font:inherit;color:inherit;-webkit-app-region:no-drag;}
+/* 달력(228) + 쪽지(230). 쪽지가 왼쪽에 열리면 순서를 뒤집어 달력은 제자리 (창이 왼쪽으로 넓어짐) */
+.wrap{display:flex;align-items:flex-start;height:100%;}
+.wrap.left{flex-direction:row-reverse;}
+.cal,.note{position:relative;flex:none;margin:12px 8px 8px;border-radius:5px;box-shadow:0 0 0 1px rgba(94,74,54,.13),0 12px 20px -14px rgba(40,25,15,.6);}
+.cal::before,.note::before{content:'';position:absolute;top:-8px;left:50%;width:58px;height:16px;margin-left:-29px;transform:rotate(-3deg);pointer-events:none;
+  background:repeating-linear-gradient(112deg,rgba(245,199,209,.92) 0 6px,rgba(255,243,245,.94) 6px 12px);box-shadow:0 2px 5px -2px rgba(90,64,56,.25);}
+
+/* ===== 달력 ===== */
+.cal{width:212px;height:280px;padding:7px 6px 6px;background:var(--grain-paper),linear-gradient(180deg,#FFFCF4,#FBF4E4);}
+.head{display:flex;align-items:center;height:30px;padding:0 2px;-webkit-app-region:drag;}   /* 여기를 잡고 끌면 위젯이 옮겨짐 */
+.book{width:22px;height:22px;border:none;border-radius:5px;background:none;padding:2px;cursor:pointer;flex:none;}
+.book svg{display:block;width:100%;height:100%;}
+.book:hover{background:rgba(246,201,210,.45);}
+.mnav{display:flex;align-items:center;justify-content:center;flex:1;gap:2px;}
+.mnav button{width:20px;height:22px;border:none;background:none;padding:0;font-size:15px;color:var(--ink3);cursor:pointer;border-radius:4px;}
+.mnav button:hover{color:var(--rose-deep);background:rgba(246,201,210,.35);}
+.month{font-size:19px;font-weight:700;min-width:46px;text-align:center;letter-spacing:.02em;}
+.dday{flex:none;font-size:11.5px;color:var(--rose-deep);min-width:22px;text-align:right;}
+/* 닫기 ✕: 달력 오른쪽 위 모서리 밖에 걸쳐서, 마우스를 올릴 때만 */
+.x{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border:none;border-radius:50%;background:#FFFDF5;box-shadow:0 0 0 1px rgba(94,74,54,.2);padding:0;font-size:10px;color:var(--ink2);cursor:pointer;opacity:0;transition:opacity .15s;}
+.cal:hover .x,.x:focus-visible{opacity:1;}
+.x:hover{color:var(--rose-deep);}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,1fr);}
+.dow{height:16px;font-size:10.5px;color:var(--ink3);text-align:center;line-height:15px;border-bottom:1px solid var(--pencil);}
+.dow span:first-child{color:var(--rose);}
+.dow span:last-child{color:var(--blue);}
+.grid{grid-template-rows:repeat(6,1fr);height:221px;}
+.day{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 0 0;border:none;background:none;cursor:pointer;font-size:13.5px;line-height:1;border-radius:4px;}
+.day:hover{background:rgba(246,201,210,.25);}
+.day.sun{color:var(--rose-deep);}
+.day.sat{color:var(--blue);}
+.day.other{opacity:.3;}
+.day.sel{background:rgba(247,219,132,.4);}
+.num{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;}
+.day.today .num{color:var(--rose-deep);font-weight:700;border:1.6px solid var(--rose);border-radius:52% 46% 50% 48%/46% 54% 46% 54%;transform:rotate(-5deg);}
+/* 약속 있는 날: index.html 과 같은 빨간 펜 동그라미 */
+.day.has-plan .num::after{content:'';position:absolute;inset:-3px -4px;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 40' preserveAspectRatio='none'%3E%3Cpath d='M33 7C24 1.5 9 3 5 14C1.5 25 11 36.5 24 35C35 33.5 41.5 24 39 14C37 7 30 3.5 20 4.6' fill='none' stroke='%23D8453A' stroke-width='2.4' stroke-linecap='round' stroke-opacity='.9'/%3E%3C/svg%3E") center/100% 100% no-repeat;}
+.day.anniv::after{content:'♥';font-size:8px;line-height:1;margin-top:2px;color:var(--rose);}
+.msg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:237px;padding:0 10px;text-align:center;font-size:14.5px;line-height:1.4;color:var(--ink2);word-break:keep-all;}
+.msg button{border:1.3px solid rgba(161,90,102,.5);border-radius:999px;background:rgba(255,253,245,.8);padding:4px 12px;font-size:14px;color:var(--rose-deep);cursor:pointer;}
+
+/* ===== 날짜 쪽지 ===== */
+.note{display:none;width:214px;max-height:280px;padding:16px 12px 10px;overflow:hidden;flex-direction:column;
+  background:var(--grain-paper),var(--rule-soft),linear-gradient(180deg,#FFFBEA,#FBF1D6);background-position:0 0,0 9px,0 0;}
+.note::before{background:repeating-linear-gradient(112deg,rgba(247,219,132,.92) 0 6px,rgba(255,248,224,.94) 6px 12px);}
+.wrap.open .note{display:flex;}
+.n-title{font-size:18px;font-weight:700;line-height:24px;padding-right:18px;}
+.n-anniv{font-size:13px;color:var(--rose-deep);line-height:20px;}
+.n-anniv:empty{display:none;}
+.n-head{font-size:14px;color:var(--plan-red);font-weight:700;margin-top:4px;line-height:22px;}
+.n-list{list-style:none;margin:0;padding:0;overflow-y:auto;max-height:140px;}
+.n-list li{display:flex;align-items:center;gap:6px;min-height:28px;font-size:14.5px;line-height:1.3;}
+.n-list li::before{content:'';flex:none;width:5px;height:5px;border-radius:50%;background:var(--plan-red);opacity:.85;}
+.n-list .t{flex:1;min-width:0;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;}
+.n-list .who{flex:none;font-size:11.5px;color:var(--ink3);}
+.n-empty{font-size:13.5px;color:var(--ink3);line-height:28px;}
+.n-add{display:flex;align-items:center;gap:6px;margin-top:6px;}
+.n-add input{flex:1;min-width:0;border:none;border-bottom:1.3px dashed rgba(70,55,42,.3);border-radius:0;background:transparent;padding:5px 2px;font:inherit;font-size:14.5px;color:var(--ink);user-select:text;-webkit-user-select:text;}
+.n-add input:focus{outline:none;border-bottom-color:var(--plan-red);background:rgba(255,255,255,.5);}
+.n-add button{flex:none;border:1.3px solid rgba(161,90,102,.5);border-radius:999px;background:rgba(255,253,245,.8);padding:3px 10px;font-size:13.5px;color:var(--rose-deep);cursor:pointer;}
+.n-add button:disabled{opacity:.5;cursor:default;}
+.n-msg{font-size:12px;color:var(--rose-deep);margin-top:3px;}
+.n-msg:empty{display:none;}
+.n-x{position:absolute;top:8px;right:8px;width:20px;height:20px;border:none;border-radius:50%;background:none;padding:0;font-size:11px;color:var(--ink3);cursor:pointer;}
+.n-x:hover{color:var(--rose-deep);background:rgba(246,201,210,.45);}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <section class="cal" aria-label="다이어리 달력">
+    <div class="head">
+      <button class="book" type="button" onclick="openBook()" title="다이어리 열기" aria-label="다이어리 열기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="15" height="18" rx="2" fill="#BF6E7E"/><rect x="5" y="3" width="3" height="18" rx="1" fill="#A15A66"/><path d="M13.5 15.5c-2.3-1.7-3.6-2.9-3.4-4.4.1-1 1-1.7 1.9-1.6.6 0 1.1.4 1.5.9.4-.5.9-.9 1.5-.9 1-.1 1.8.6 1.9 1.6.2 1.5-1.1 2.7-3.4 4.4z" fill="#FFF6EA"/></svg>
+      </button>
+      <div class="mnav">
+        <button type="button" onclick="moveMonth(-1)" aria-label="지난달">‹</button>
+        <span class="month" id="month"></span>
+        <button type="button" onclick="moveMonth(1)" aria-label="다음 달">›</button>
+      </div>
+      <span class="dday" id="dday"></span>
+    </div>
+    <button class="x" type="button" onclick="closeWidget()" title="위젯 닫기" aria-label="위젯 닫기">✕</button>
+    <div id="body"></div>
+  </section>
+  <aside class="note" id="note" aria-labelledby="n-title">
+    <button class="n-x" type="button" onclick="closeNote()" aria-label="쪽지 닫기">✕</button>
+    <div class="n-title" id="n-title"></div>
+    <div class="n-anniv" id="n-anniv"></div>
+    <div class="n-head">약속</div>
+    <ul class="n-list" id="n-list"></ul>
+    <div class="n-empty" id="n-empty">아직 약속이 없어요</div>
+    <form class="n-add" onsubmit="addPlan(event)">
+      <input type="text" id="n-input" maxlength="50" placeholder="예: 저녁 7시 영화" autocomplete="off" aria-label="약속 적기">
+      <button type="submit" id="n-save">적기</button>
+    </form>
+    <div class="n-msg" id="n-msg" role="status"></div>
+  </aside>
+</div>
+<script>
+// 다이어리에서 고른 손글씨 (index.html 의 HAND_FONTS 와 같은 키·이름으로 유지)
+var HAND={gyuli:'NanumGyuli',cheolpil:'NanumCheolpil',ttobak:'NanumTtobak',mini:'NanumMini',gamja:'GamjaFlowerSelf'};
+(function(){
+  var k='ttobak';try{var s=localStorage.getItem('hand-font');if(HAND.hasOwnProperty(s))k=s;}catch(e){}
+  document.getElementById('hand-css').href='fonts/'+k+'.css';
+  document.documentElement.style.setProperty('--hand',"'"+HAND[k]+"',system-ui,sans-serif");
+})();
+
+var sb=window.supabase?window.supabase.createClient('https://tzkygyodhfspoxoqoscn.supabase.co','sb_publishable_Yiz5JPz6rKCndWe0iVV4wQ_-zLY7ao9'):null;   // index.html 과 같은 프로젝트·키
+var DOW=['일','월','화','수','목','금','토'];
+var me=null,couple=null,nicks={},plans={},openKey=null,busy=false,loadedAt=0;
+var now=new Date(),viewY=now.getFullYear(),viewM=now.getMonth();
+
+function pad(n){return (n<10?'0':'')+n;}
+function keyOf(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function todayKey(){return keyOf(new Date());}
+function dayMs(k){return Date.UTC(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10));}
+// 기념일: functions/notify-anniversary 의 milestone() 과 같은 규칙 (index.html ddayMilestones 와도 같게 유지). 아니면 null
+function milestone(start,day){
+  var out=[],n=Math.round((dayMs(day)-dayMs(start))/864e5)+1;
+  if(n>0&&((n<=1000&&n%100===0)||n%1000===0)) out.push(n+'일');
+  var y=+day.slice(0,4)-+start.slice(0,4),m=+start.slice(5,7)-1;
+  if(y>=1){
+    var last=new Date(Date.UTC(+day.slice(0,4),m+1,0)).getUTCDate();
+    if(new Date(Date.UTC(+day.slice(0,4),m,Math.min(+start.slice(8,10),last))).toISOString().slice(0,10)===day) out.push(y+'주년');
+  }
+  return out.length?out.join('·'):null;
+}
+
+// ----- 불러오기 (다이어리의 loadCouple 과 같은 순서) -----
+async function load(){
+  loadedAt=Date.now();
+  if(!sb){showMsg('인터넷 연결을 확인해 주세요');return;}
+  try{
+    var s=(await sb.auth.getSession()).data.session;
+    me=s?s.user:null;
+    if(!me){couple=null;showMsg('다이어리에서 로그인해 주세요',true);return;}
+    var mem=await sb.from('couple_members').select('couple_id').eq('user_id',me.id).maybeSingle();
+    if(mem.error) throw mem.error;
+    if(!mem.data){couple=null;showMsg('다이어리를 먼저 시작해 주세요',true);return;}
+    var y=viewY,m=viewM,first=keyOf(new Date(y,m,1)),last=keyOf(new Date(y,m+1,0));
+    var qs=await Promise.all([
+      sb.from('couples').select('id,started_on').eq('id',mem.data.couple_id).single(),
+      sb.from('couple_members').select('user_id').eq('couple_id',mem.data.couple_id),
+      sb.from('plans').select('id,author_id,plan_date,title').eq('couple_id',mem.data.couple_id).gte('plan_date',first).lte('plan_date',last).order('created_at')
+    ]);
+    qs.forEach(function(r){if(r.error) throw r.error;});
+    var pr=await sb.from('profiles').select('id,nickname').in('id',qs[1].data.map(function(x){return x.user_id;}));
+    if(pr.error) throw pr.error;
+    if(y!==viewY||m!==viewM) return;   // 그사이 다른 달로 넘겼으면 버림
+    couple=qs[0].data;
+    nicks={};pr.data.forEach(function(p){nicks[p.id]=p.nickname;});
+    plans={};qs[2].data.forEach(function(p){(plans[p.plan_date]=plans[p.plan_date]||[]).push(p);});
+    render();
+  }catch(err){
+    console.error('widget load:',err);
+    if(!couple) showMsg('달력을 불러오지 못했어요. 잠시 뒤 다시 해 볼게요');
+  }
+}
+function nickOf(uid){return nicks[uid]||(me&&uid===me.id?'나':'짝꿍');}
+
+// ----- 그리기 -----
+function showMsg(text,withBook){
+  closeNote();
+  document.getElementById('month').textContent=(viewM+1)+'월';
+  document.getElementById('dday').textContent='';
+  var body=document.getElementById('body');body.innerHTML='';
+  var box=document.createElement('div');box.className='msg';
+  var p=document.createElement('div');p.textContent=text;box.appendChild(p);
+  if(withBook){var b=document.createElement('button');b.type='button';b.textContent='다이어리 열기';b.onclick=openBook;box.appendChild(b);}
+  body.appendChild(box);
+}
+function render(){
+  var tk=todayKey();
+  document.getElementById('month').textContent=(viewM+1)+'월';
+  document.getElementById('dday').textContent=couple.started_on&&couple.started_on<=tk?'D+'+(Math.round((dayMs(tk)-dayMs(couple.started_on))/864e5)+1):'';
+  var body=document.getElementById('body');body.innerHTML='';
+  var dow=document.createElement('div');dow.className='dow';
+  DOW.forEach(function(d){var s=document.createElement('span');s.textContent=d;dow.appendChild(s);});
+  body.appendChild(dow);
+  var grid=document.createElement('div');grid.className='grid';
+  var start=new Date(viewY,viewM,1).getDay();
+  for(var i=0;i<42;i++) grid.appendChild(dayCell(new Date(viewY,viewM,i-start+1),i%7,tk));
+  body.appendChild(grid);
+  if(openKey) renderNote();
+}
+function dayCell(d,dw,tk){
+  var k=keyOf(d),other=d.getMonth()!==viewM,tips=[];
+  var b=document.createElement('button');b.type='button';
+  b.className='day'+(other?' other':'')+(dw===0?' sun':dw===6?' sat':'')+(k===tk?' today':'')+(k===openKey?' sel':'');
+  var n=document.createElement('span');n.className='num';n.textContent=d.getDate();b.appendChild(n);
+  if(!other){
+    var list=plans[k]||[],ann=couple.started_on?milestone(couple.started_on,k):null;
+    if(ann){b.classList.add('anniv');tips.push(ann+' ♥');}
+    if(list.length){b.classList.add('has-plan');tips.push('약속 '+list.length+'개');}
+  }
+  b.title=tips.join(' · ');
+  b.setAttribute('aria-label',(d.getMonth()+1)+'월 '+d.getDate()+'일'+(tips.length?', '+tips.join(', '):''));
+  b.onclick=function(){
+    if(other){viewY=d.getFullYear();viewM=d.getMonth();closeNote();load();}   // 흐린 앞뒤 달 날짜는 그 달로 넘김
+    else if(openKey===k) closeNote();
+    else openNote(k);
+  };
+  return b;
+}
+function moveMonth(delta){var d=new Date(viewY,viewM+delta,1);viewY=d.getFullYear();viewM=d.getMonth();closeNote();load();}
+
+// ----- 날짜 쪽지 -----
+async function openNote(k){
+  var wasOpen=!!openKey;
+  openKey=k;
+  document.getElementById('n-input').value='';setMsg('');
+  if(!wasOpen){
+    var side=window.diaryWin&&diaryWin.note?await diaryWin.note(true):'right';   // 앱이면 창을 옆으로 넓힘 (오른쪽에 자리가 없으면 왼쪽)
+    if(openKey!==k) return;   // 넓히는 사이에 닫았거나 다른 날을 눌렀음
+    document.getElementById('wrap').classList.toggle('left',side==='left');
+    document.getElementById('wrap').classList.add('open');
+  }
+  render();
+  document.getElementById('n-input').focus();
+}
+function closeNote(){
+  if(!openKey) return;
+  openKey=null;
+  document.getElementById('wrap').classList.remove('open');
+  if(window.diaryWin&&diaryWin.note) diaryWin.note(false);
+  document.querySelectorAll('.day.sel').forEach(function(b){b.classList.remove('sel');});
+}
+function renderNote(){
+  var d=new Date(+openKey.slice(0,4),+openKey.slice(5,7)-1,+openKey.slice(8,10));
+  document.getElementById('n-title').textContent=(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+DOW[d.getDay()]+')';
+  var ann=couple&&couple.started_on?milestone(couple.started_on,openKey):null;
+  document.getElementById('n-anniv').textContent=ann?(openKey===todayKey()?'오늘은 우리 ':'우리 ')+ann+' ♥':'';
+  var ul=document.getElementById('n-list'),list=plans[openKey]||[];
+  ul.innerHTML='';
+  list.forEach(function(p){
+    var li=document.createElement('li');
+    var t=document.createElement('span');t.className='t';t.textContent=p.title;
+    var w=document.createElement('span');w.className='who';w.textContent=nickOf(p.author_id);
+    li.append(t,w);ul.appendChild(li);
+  });
+  document.getElementById('n-empty').hidden=!!list.length;
+}
+function setMsg(t){document.getElementById('n-msg').textContent=t||'';}
+async function addPlan(e){
+  e.preventDefault();
+  var input=document.getElementById('n-input'),btn=document.getElementById('n-save'),title=input.value.trim(),k=openKey;
+  if(busy||!k||!me||!couple) return;
+  if(!title){setMsg('약속을 한 줄 적어 주세요');input.focus();return;}
+  busy=true;btn.disabled=true;setMsg('');
+  try{
+    var r=await sb.from('plans').insert({couple_id:couple.id,plan_date:k,title:title}).select('id,author_id,plan_date,title').single();
+    if(r.error) throw r.error;
+    var l=plans[k]=plans[k]||[];
+    if(!l.some(function(x){return x.id===r.data.id;})) l.push(r.data);   // 그사이 다시 불러와서 이미 들어있을 수 있음
+    if(openKey===k) input.value='';
+    render();
+  }catch(err){
+    console.error('widget plan add:',err);
+    setMsg('약속을 적지 못했어요. 잠시 뒤 다시 해 주세요');
+  }finally{busy=false;btn.disabled=false;}
+}
+
+// ----- 앱과 주고받기 -----
+function openBook(){if(window.diaryWin) diaryWin.send('book'); else location.href='./';}
+function closeWidget(){if(window.diaryWin) diaryWin.send('close'); else window.close();}
+document.addEventListener('keydown',function(e){if(e.key==='Escape') closeNote();});
+
+// ----- 다시 불러오기: 위젯을 누를 때(30초에 한 번까지), 10분마다, 자정에 (짝꿍이 적은 약속·오늘 날짜를 맞추려고) -----
+window.addEventListener('focus',function(){if(Date.now()-loadedAt>30000) load();});
+setInterval(load,10*60*1000);
+(function midnight(){
+  var n=new Date(),next=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1,0,0,5);
+  setTimeout(function(){var t=new Date();viewY=t.getFullYear();viewM=t.getMonth();load();midnight();},next-n);
+})();
+// 책에서 로그인·로그아웃하면 따라감 (콜백 안에서 바로 supabase 를 부르면 멈출 수 있어 setTimeout 으로 넘김)
+if(sb) sb.auth.onAuthStateChange(function(ev,s){if((s?s.user.id:null)!==(me?me.id:null)) setTimeout(load,0);});
+load();
+</script>
+</body>
+</html>
