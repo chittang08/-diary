@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- 바탕화면 달력 위젯: 컴퓨터용 다이어리 앱(desktop/main.js)이 바탕화면에 붙여 띄우는 작은 달력 (아이콘 3×3칸 크기).
      날짜 확인, 약속 확인·적기만 함 (지우기·고치기는 다이어리에서). 다이어리와 같은 주소라 로그인을 같이 씀.
-     앱 안에서는 window.diaryWin(desktop/preload.js)으로 책 열기·닫기·쪽지 열 때 창 넓히기를 부탁함. 일반 브라우저에서도 그냥 보임 -->
+     앱 안에서는 window.diaryWin(desktop/preload.js)으로 책 열기·쪽지 열 때 창 넓히기를 부탁함. 일반 브라우저에서도 그냥 보임 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -287,7 +287,7 @@ async function addPlan(e){
 
 // ----- 앱과 주고받기 -----
 function openBook(){if(window.diaryWin) diaryWin.send('book'); else location.href='./';}
-function closeWidget(){if(window.diaryWin) diaryWin.send('close'); else window.close();}
+function closeWidget(){window.close();}   // 앱에서는 위젯 창만 닫힘 (책도 닫혀 있으면 앱이 꺼짐)
 document.addEventListener('keydown',function(e){if(e.key==='Escape') closeNote();});
 
 // ----- 다시 불러오기: 위젯을 누를 때(30초에 한 번까지), 10분마다, 자정에 (짝꿍이 적은 약속·오늘 날짜를 맞추려고) -----
