@@ -82,8 +82,10 @@ const posFile = () => path.join(app.getPath('userData'), 'widget.json');
 // raise: 사람이 직접 켰거나 꺼내기를 눌렀을 때만 한 번 위로 보여 줌 (컴퓨터 켤 때 자동 실행은 바탕화면에 조용히)
 function showWidget(raise) {
   if (!widget) return createWidget(raise);
-  if (raise) widget.moveTop();
+  if (raise) raiseWidget(widget);
 }
+// 다른 프로그램 창 위로 한 번 올림. moveTop 은 다른 프로그램이 앞에 있으면 안 올라가서, '항상 위'를 켰다 바로 끔 (누르면 다시 그 창 밑으로 감)
+function raiseWidget(w) { w.setAlwaysOnTop(true); w.setAlwaysOnTop(false); }
 function createWidget(raise) {
   let pos = null;
   try { pos = JSON.parse(fs.readFileSync(posFile(), 'utf8')); } catch (e) { /* 처음이면 없음 */ }
@@ -124,7 +126,7 @@ function pinToDesktop(w, raise) {
     '; [void][W.U]::SetWindowLongPtr($h, -8, $p); [void][W.U]::SetWindowPos($h, [IntPtr]1, 0, 0, 0, 0, 0x13)';   // 맨 아래(바탕화면 바로 위)로, 크기·자리·포커스는 그대로
   execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true }, (err) => {
     if (err) console.error('위젯을 바탕화면에 묶지 못함:', err.message);
-    if (raise && !w.isDestroyed()) w.moveTop();   // 맨 아래로 보낸 뒤라, 보여 줘야 할 때는 다시 위로
+    if (raise && !w.isDestroyed()) raiseWidget(w);   // 맨 아래로 보낸 뒤라, 보여 줘야 할 때는 다시 위로
   });
 }
 
