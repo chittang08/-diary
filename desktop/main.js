@@ -31,6 +31,10 @@ if (process.platform === 'win32') {
   const reg = (name, val) => execFile('reg', ['add', key, '/v', name, '/t', 'REG_SZ', '/d', val, '/f'], () => {});
   reg('DisplayName', '다이어리');
   reg('IconUri', ICON);
+  // 작업표시줄은 같은 앱 ID 를 가진 시작 메뉴 바로가기에서 아이콘을 가져옴. 없으면 electron.exe 아이콘(원자)이 떠서 직접 만들어 둠 (시작 메뉴 검색에도 나옴)
+  app.whenReady().then(() => shell.writeShortcutLink(
+    path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', AS === 'b' ? '다이어리 (두리).lnk' : '다이어리.lnk'),
+    'create', { target: process.execPath, args: `"${app.getAppPath()}"` + (AS ? ' --as=' + AS : ''), icon: ICON, iconIndex: 0, appUserModelId: AUMID, description: '우리 다이어리' }));
 }
 
 // 다이어리 밖으로 나가는 링크는 이 창이 아니라 평소 쓰는 브라우저에서 열림
