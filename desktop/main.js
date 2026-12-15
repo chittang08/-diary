@@ -79,7 +79,12 @@ function openBook() {
 const W_BASE = 228, W_H = 300, W_NOTE = 230;
 let widget = null, noteLeft = false;
 const posFile = () => path.join(app.getPath('userData'), 'widget.json');
-function createWidget() {
+// raise: 사람이 직접 켰거나 꺼내기를 눌렀을 때만 한 번 위로 보여 줌 (컴퓨터 켤 때 자동 실행은 바탕화면에 조용히)
+function showWidget(raise) {
+  if (!widget) return createWidget(raise);
+  if (raise) widget.moveTop();
+}
+function createWidget(raise) {
   let pos = null;
   try { pos = JSON.parse(fs.readFileSync(posFile(), 'utf8')); } catch (e) { /* 처음이면 없음 */ }
   // 기억한 자리가 화면 밖이면(모니터를 뺐을 때 등) 가장 가까운 화면 안으로 당김. 처음엔 오른쪽 위 (아이콘은 보통 왼쪽 위부터 참)
@@ -93,7 +98,7 @@ function createWidget() {
     resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
     icon: ICON, webPreferences: { preload: PRELOAD },
   });
-  widget.once('ready-to-show', () => { widget.showInactive(); pinToDesktop(widget); });   // 다른 걸 하던 중이면 포커스를 뺏지 않음
+  widget.once('ready-to-show', () => { widget.showInactive(); pinToDesktop(widget, raise); });   // 다른 걸 하던 중이면 포커스를 뺏지 않음
   widget.on('moved', () => {
     if (!widget) return;
     const [wx, wy] = widget.getPosition();
@@ -107,7 +112,7 @@ function createWidget() {
 // 위젯 창의 주인을 바탕화면(Progman)으로 바꿔서, 바탕화면 보기(Win+D)에도 남고 다른 창 밑에 깔리게 함.
 // ($null 을 넘기면 PowerShell 이 빈 글자("")로 바꿔서 못 찾음 → [NullString]::Value)
 // shortcut: 탐색기가 다시 켜지면 Progman 이 새로 생겨 묶임이 풀림. 앱을 다시 켜면 됨, 자주 겪으면 감시를 추가.
-function pinToDesktop(w) {
+function pinToDesktop(w, raise) {
   if (process.platform !== 'win32') return;
   const buf = w.getNativeWindowHandle();
   const hwnd = buf.length === 8 ? buf.readBigUInt64LE(0).toString() : String(buf.readUInt32LE(0));
@@ -119,6 +124,7 @@ function pinToDesktop(w) {
     '; [void][W.U]::SetWindowLongPtr($h, -8, $p); [void][W.U]::SetWindowPos($h, [IntPtr]1, 0, 0, 0, 0, 0x13)';   // 맨 아래(바탕화면 바로 위)로, 크기·자리·포커스는 그대로
   execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true }, (err) => {
     if (err) console.error('위젯을 바탕화면에 묶지 못함:', err.message);
+    if (raise && !w.isDestroyed()) w.moveTop();   // 맨 아래로 보낸 뒤라, 보여 줘야 할 때는 다시 위로
   });
 }
 
@@ -126,6 +132,7 @@ function pinToDesktop(w) {
 ipcMain.on('win', (e, cmd) => {
   if (widget && e.sender === widget.webContents) { if (cmd === 'book') openBook(); return; }
   if (!book || e.sender !== book.webContents) return;
+  if (cmd === 'widget') return showWidget(true);   // 달력 머리의 '꺼내기'
   // 책의 창 버튼. 크게 보기는 맥의 초록 버튼처럼 높이를 화면 끝까지 늘리고, 다시 누르면 원래대로
   if (cmd === 'min') book.minimize();
   else if (cmd === 'zoom') {
@@ -157,12 +164,14 @@ if (!app.requestSingleInstanceLock()) app.quit();   // 이미 떠 있으면 새�
 else {
   // 이미 켜져 있을 때 또 켜면: 위젯이 닫혀 있으면 다시 띄우고, 그냥 켠 거면 책을 열거나 앞으로
   app.on('second-instance', (e, argv) => {
-    if (!widget) createWidget();
-    if (!argv.includes('--widget')) openBook();
+    const manual = !argv.includes('--widget');
+    showWidget(manual);
+    if (manual) openBook();
   });
   app.whenReady().then(() => {
-    createWidget();
-    if (!app.commandLine.hasSwitch('widget')) createBook();
+    const manual = !app.commandLine.hasSwitch('widget');
+    createWidget(manual);
+    if (manual) createBook();
     // 컴퓨터를 켜면 위젯만 뜨게 등록 (계정마다 따로). 두리(--as=b)는 시험용 두 번째 계정이라 등록 안 함
     if (process.platform === 'win32' && AS !== 'b') {
       app.setLoginItemSettings({ openAtLogin: true, path: process.execPath, args: [app.getAppPath(), '--widget', ...(AS ? ['--as=' + AS] : [])] });

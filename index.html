@@ -300,6 +300,10 @@ body.cover-on{overflow:hidden;}
   font-size:8px;line-height:1;color:var(--ink2);display:flex;align-items:center;justify-content:center;padding:0;opacity:.55;transition:all .18s;}
 .cal-year-nav button:hover{opacity:1;color:var(--rose-deep);}
 .cal-year-nav button:disabled{opacity:.2;cursor:default;}
+/* 꺼내기: 연도 옆. 바탕화면 달력 위젯을 꺼냄 (컴퓨터용 앱에서만, 아니면 알림창) */
+.cal-pop{margin-left:3px;border:1px dashed rgba(110,98,89,.45);border-radius:3px;background:none;padding:1px 6px 2px;
+  font-family:var(--hand);font-size:12.5px;line-height:1.2;color:var(--ink2);opacity:.7;cursor:pointer;transform:rotate(-2deg);transition:all .18s;}
+.cal-pop:hover,.cal-pop:focus-visible{opacity:1;color:var(--rose-deep);border-color:var(--rose);background:rgba(246,201,210,.25);}
 /* D+N일: 연도 밑. 마우스·펜을 대거나 누르면 연필 밑줄이 그어지고 다가올 기념일이 세로로 */
 .cal-dday{position:absolute;left:0;top:22px;z-index:6;text-align:left;}
 .dday-btn{position:relative;border:none;background:none;padding:2px 1px 4px;font-family:var(--hand);font-size:15px;line-height:1.1;color:var(--rose-deep);letter-spacing:.02em;cursor:pointer;}
@@ -456,6 +460,8 @@ body.cover-on{overflow:hidden;}
 .ask-card .day-title{padding-right:0;}
 .ask-card .day-sub{margin:6px 0 0;}
 .ask-actions{display:flex;gap:14px;margin-top:22px;padding:0 4px;}
+.notice-mark{width:36px;height:36px;margin:0 auto 10px;border:2px solid var(--plan-red);border-radius:52% 46% 50% 48%/46% 54% 46% 54%;transform:rotate(-5deg);
+  font-family:var(--hand);font-size:23px;font-weight:700;line-height:32px;color:var(--plan-red);}   /* 빨간 펜으로 그린 ! */
 .ask-actions .gate-btn{margin:0;flex:1;font-size:16px;padding:10px 8px;border-radius:3px;
   background:var(--grain-paper),#FFFDF6;color:var(--ink);border:1.6px solid var(--ink);
   box-shadow:3px 3px 0 var(--ink);outline:1px dashed rgba(46,41,37,.35);outline-offset:-5px;
@@ -980,6 +986,7 @@ else if(new URLSearchParams(location.search).has('shell')){
             <button type="button" id="cal-year-up" onclick="calMove(12)" aria-label="다음 해">▲</button>
             <button type="button" id="cal-year-down" onclick="calMove(-12)" aria-label="지난 해">▼</button>
           </div>
+          <button type="button" class="cal-pop" onclick="popWidget()" title="바탕화면에 달력 꺼내기">꺼내기</button>
         </div>
         <div class="cal-dday" id="cal-dday" hidden>
           <button type="button" class="dday-btn" id="dday-btn" onclick="ddayTap()" aria-controls="dday-list" aria-expanded="false"></button>
@@ -1290,6 +1297,15 @@ else if(new URLSearchParams(location.search).has('shell')){
       <button type="button" class="gate-btn ghost" id="ask-no">아니, 그냥 둘래</button>
       <button type="button" class="gate-btn danger-solid" id="ask-yes">응, 지울래</button>
     </div>
+  </div>
+</div>
+<!-- 알려 주기만 하는 경고창 (버튼 하나). 지금은 꺼내기를 컴퓨터 앱 밖에서 눌렀을 때 -->
+<div id="notice" class="day-sheet ask" hidden onclick="if(event.target===this)closeNotice()">
+  <div class="day-card ask-card" role="alertdialog" aria-labelledby="notice-title" aria-describedby="notice-sub">
+    <div class="notice-mark" aria-hidden="true">!</div>
+    <div class="day-title" id="notice-title"></div>
+    <div class="day-sub" id="notice-sub"></div>
+    <div class="ask-actions"><button type="button" class="gate-btn ghost" id="notice-ok" onclick="closeNotice()">알겠어요</button></div>
   </div>
 </div>
 <!-- 사진 크게 보기 -->
@@ -1849,6 +1865,19 @@ function askConfirm(sub,title){
     yes.addEventListener('click',y);no.addEventListener('click',n);el.addEventListener('click',bg);
     window.__askClose=n;   // Esc 로 닫을 때
   });
+}
+// 알려 주기만 하는 경고창
+function showNotice(title,sub){
+  document.getElementById('notice-title').textContent=title;
+  document.getElementById('notice-sub').textContent=sub||'';
+  document.getElementById('notice').hidden=false;
+  document.getElementById('notice-ok').focus();
+}
+function closeNotice(){document.getElementById('notice').hidden=true;}
+// 꺼내기: 바탕화면 달력(widget.html)은 컴퓨터용 앱(desktop/main.js)이 띄우는 창이라 앱에서만 됨
+function popWidget(){
+  if(IS_FLOAT&&window.diaryWin){diaryWin.send('widget');return;}
+  showNotice('컴퓨터에서만 돼요','바탕화면 달력 꺼내기는 컴퓨터용 다이어리 앱에서만 쓸 수 있어요.');
 }
 
 // --- 크게 보기 ---
@@ -3051,7 +3080,7 @@ var TAP_IGNORE='button,input,textarea,select,a,label,[onclick],.bookmark,.cal-gr
 function isGateShown(){return !document.getElementById('gate').hidden;}
 // 다이어리 위에 뜨는 창과 Esc 로 닫는 법. 위에 겹쳐 뜨는 것부터 (Esc 는 맨 위 하나만 닫음)
 var OVERLAYS=[
-  ['ask',function(){if(window.__askClose)window.__askClose();}],
+  ['notice',closeNotice],['ask',function(){if(window.__askClose)window.__askClose();}],
   ['photo-view',closePhotoView],['day-sheet',closeDay],['album-new',closeNewAlbum],
   ['film-view',closeFilm],['film-shelf',closeFilmShelf],['film-note',closeFilmNote],
   ['memo-view',closeMemoView],['memo-editor',closeMemoEditor],['note-new',closeNewNote]

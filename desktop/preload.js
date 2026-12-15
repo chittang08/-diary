@@ -1,5 +1,5 @@
 // 페이지가 이 창을 움직일 수 있게 main.js 로 이어 줌. 닫기는 window.close() 로 충분.
-// send: 책의 창 버튼('min' 최소화, 'zoom' 크게 보기), 위젯의 책 열기('book').
+// send: 책의 창 버튼('min' 최소화, 'zoom' 크게 보기), 책의 꺼내기('widget'), 위젯의 책 열기('book').
 // note: 위젯 날짜 쪽지를 열고 닫을 때 창을 넓히거나 줄임 → 쪽지가 열린 쪽('left'|'right')
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('diaryWin', {
