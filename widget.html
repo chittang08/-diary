@@ -227,7 +227,21 @@ function dayCell(d,dw,tk){
   };
   return b;
 }
-function moveMonth(delta){var d=new Date(viewY,viewM+delta,1);viewY=d.getFullYear();viewM=d.getMonth();closeNote();load();}
+function moveMonth(delta){
+  var d=new Date(viewY,viewM+delta,1);viewY=d.getFullYear();viewM=d.getMonth();closeNote();
+  if(couple) render();   // 날짜 칸은 바로 바꾸고, 그 달 약속은 불러오는 대로 채움 (휠을 빨리 굴려도 바로 따라옴)
+  load();
+}
+// 마우스 휠: 아래로 굴리면 다음 달, 위로 굴리면 지난달. 터치패드처럼 잘게 오는 값은 모아서 한 칸(약 100)마다 한 달
+var wheelSum=0,wheelAt=0;
+document.querySelector('.cal').addEventListener('wheel',function(e){
+  e.preventDefault();
+  var dy=e.deltaMode===1?e.deltaY*33:e.deltaY,t=Date.now();
+  if(t-wheelAt<120){wheelSum=0;return;}   // 방금 넘겼으면 관성으로 더 오는 건 버림
+  wheelSum+=dy;
+  if(Math.abs(wheelSum)<80) return;
+  moveMonth(wheelSum>0?1:-1);wheelSum=0;wheelAt=t;
+},{passive:false});
 
 // ----- 날짜 쪽지 -----
 async function openNote(k){
