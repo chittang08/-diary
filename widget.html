@@ -48,7 +48,9 @@ button{font:inherit;color:inherit;-webkit-app-region:no-drag;}
 .dow{height:16px;font-size:10.5px;color:var(--ink3);text-align:center;line-height:15px;border-bottom:1px solid var(--pencil);}
 .dow span:first-child{color:var(--rose);}
 .dow span:last-child{color:var(--blue);}
+.grid-wrap{position:relative;height:221px;overflow:hidden;}   /* 달 넘길 때 날짜판이 이 안에서만 굴러감 */
 .grid{grid-template-rows:repeat(6,1fr);height:221px;}
+.grid.leaving{position:absolute;left:0;top:0;width:100%;pointer-events:none;}
 .day{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 0 0;border:none;background:none;cursor:pointer;font-size:13.5px;line-height:1;border-radius:4px;}
 .day:hover{background:rgba(246,201,210,.25);}
 .day.sun{color:var(--rose-deep);}
@@ -194,18 +196,38 @@ function showMsg(text,withBook){
   if(withBook){var b=document.createElement('button');b.type='button';b.textContent='다이어리 열기';b.onclick=openBook;box.appendChild(b);}
   body.appendChild(box);
 }
-function render(){
-  var tk=todayKey();
-  document.getElementById('month').textContent=(viewM+1)+'월';
+// 달 넘김 애니메이션: 날짜판이 위아래로 도르륵 굴러감 (dir 1 = 다음 달이 아래에서 올라옴, -1 = 위에서 내려옴)
+var REDUCE=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+var ROLL={duration:280,easing:'cubic-bezier(.25,1.15,.45,1)'},rollEnd=0,rollWait=null;
+function render(dir){
+  // 굴러가는 중에 약속을 다 불러와서 다시 그리면 움직임이 끊겨서, 다 굴러간 뒤에 그림
+  if(!dir&&rollEnd>Date.now()){clearTimeout(rollWait);rollWait=setTimeout(render,rollEnd-Date.now()+10);return;}
+  var tk=todayKey(),body=document.getElementById('body'),wrap=body.querySelector('.grid-wrap');
+  var month=document.getElementById('month');
+  month.textContent=(viewM+1)+'월';
   document.getElementById('dday').textContent=couple.started_on&&couple.started_on<=tk?'D+'+(Math.round((dayMs(tk)-dayMs(couple.started_on))/864e5)+1):'';
-  var body=document.getElementById('body');body.innerHTML='';
-  var dow=document.createElement('div');dow.className='dow';
-  DOW.forEach(function(d){var s=document.createElement('span');s.textContent=d;dow.appendChild(s);});
-  body.appendChild(dow);
+  if(!wrap){
+    body.innerHTML='';
+    var dow=document.createElement('div');dow.className='dow';
+    DOW.forEach(function(d){var s=document.createElement('span');s.textContent=d;dow.appendChild(s);});
+    wrap=document.createElement('div');wrap.className='grid-wrap';
+    body.append(dow,wrap);
+  }
   var grid=document.createElement('div');grid.className='grid';
   var start=new Date(viewY,viewM,1).getDay();
   for(var i=0;i<42;i++) grid.appendChild(dayCell(new Date(viewY,viewM,i-start+1),i%7,tk));
-  body.appendChild(grid);
+  wrap.querySelectorAll('.grid.leaving').forEach(function(g){g.remove();});   // 앞에서 빠지던 판은 치움 (휠을 빨리 굴릴 때)
+  var old=wrap.querySelector('.grid');
+  wrap.appendChild(grid);
+  if(old&&dir&&!REDUCE){
+    var from=getComputedStyle(old).transform;   // 아직 올라오던 중이면 그 자리에서 이어서 빠짐
+    old.getAnimations().forEach(function(a){a.cancel();});
+    old.classList.add('leaving');
+    old.animate([{transform:from==='none'?'translateY(0)':from},{transform:'translateY('+(-dir*100)+'%)'}],ROLL).onfinish=function(){old.remove();};
+    grid.animate([{transform:'translateY('+(dir*100)+'%)'},{transform:'translateY(0)'}],ROLL);
+    month.animate([{transform:'translateY('+(dir*55)+'%)',opacity:0},{transform:'translateY(0)',opacity:1}],ROLL);
+    rollEnd=Date.now()+ROLL.duration;
+  }else if(old) old.remove();
   if(openKey) renderNote();
 }
 function dayCell(d,dw,tk){
@@ -221,7 +243,7 @@ function dayCell(d,dw,tk){
   b.title=tips.join(' · ');
   b.setAttribute('aria-label',(d.getMonth()+1)+'월 '+d.getDate()+'일'+(tips.length?', '+tips.join(', '):''));
   b.onclick=function(){
-    if(other){viewY=d.getFullYear();viewM=d.getMonth();closeNote();load();}   // 흐린 앞뒤 달 날짜는 그 달로 넘김
+    if(other) moveMonth(d<new Date(viewY,viewM,1)?-1:1);   // 흐린 앞뒤 달 날짜는 그 달로 넘김
     else if(openKey===k) closeNote();
     else openNote(k);
   };
@@ -229,7 +251,7 @@ function dayCell(d,dw,tk){
 }
 function moveMonth(delta){
   var d=new Date(viewY,viewM+delta,1);viewY=d.getFullYear();viewM=d.getMonth();closeNote();
-  if(couple) render();   // 날짜 칸은 바로 바꾸고, 그 달 약속은 불러오는 대로 채움 (휠을 빨리 굴려도 바로 따라옴)
+  if(couple) render(delta>0?1:-1);   // 날짜판은 바로 굴려서 바꾸고, 그 달 약속은 불러오는 대로 채움
   load();
 }
 // 마우스 휠: 아래로 굴리면 다음 달, 위로 굴리면 지난달. 터치패드처럼 잘게 오는 값은 모아서 한 칸(약 100)마다 한 달
