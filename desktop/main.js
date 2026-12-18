@@ -31,10 +31,21 @@ if (process.platform === 'win32') {
   const reg = (name, val) => execFile('reg', ['add', key, '/v', name, '/t', 'REG_SZ', '/d', val, '/f'], () => {});
   reg('DisplayName', '다이어리');
   reg('IconUri', ICON);
+  // Electron 은 실행 후 첫 알림 때 exe 이름으로 'Electron.lnk' 를 시작 메뉴에 만듦 (이름은 못 바꿈, CLSID 는 안 정하면 실행마다 무작위라 레지스트리에 쌓임).
+  // 같은 앱 ID 바로가기가 둘이면 작업표시줄이 그걸 골라 원자 아이콘 + 'Electron' 이 뜸 → CLSID 는 고정해서 우리 바로가기에 박고, Electron.lnk 는 생기면 지움
+  const TOAST_CLSID = AS === 'b' ? '{3207FB13-E791-466E-A05A-9F5D0D916D7C}' : '{A23EFF01-5D85-4ED1-859F-EE2B7A38D061}';
+  app.setToastActivatorCLSID(TOAST_CLSID);
+  const PROGRAMS = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
   // 작업표시줄은 같은 앱 ID 를 가진 시작 메뉴 바로가기에서 아이콘을 가져옴. 없으면 electron.exe 아이콘(원자)이 떠서 직접 만들어 둠 (시작 메뉴 검색에도 나옴)
-  app.whenReady().then(() => shell.writeShortcutLink(
-    path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', AS === 'b' ? '다이어리 (두리).lnk' : '다이어리.lnk'),
-    'create', { target: process.execPath, args: `"${app.getAppPath()}"` + (AS ? ' --as=' + AS : ''), icon: ICON, iconIndex: 0, appUserModelId: AUMID, description: '우리 다이어리' }));
+  app.whenReady().then(() => {
+    shell.writeShortcutLink(path.join(PROGRAMS, AS === 'b' ? '다이어리 (두리).lnk' : '다이어리.lnk'), 'create',
+      { target: process.execPath, args: `"${app.getAppPath()}"` + (AS ? ' --as=' + AS : ''), icon: ICON, iconIndex: 0, appUserModelId: AUMID, toastActivatorClsid: TOAST_CLSID, description: '우리 다이어리' });
+    // 우리 앱 ID 의 'Electron.lnk' 만 지움 (다른 Electron 앱 것은 둠). 쓰는 도중이면 읽기가 실패하고 다음 변경 알림에 다시 봄
+    const stray = path.join(PROGRAMS, 'Electron.lnk');
+    const dropStray = () => { try { if (shell.readShortcutLink(stray).appUserModelId === AUMID) fs.unlinkSync(stray); } catch {} };
+    dropStray();
+    try { fs.watch(PROGRAMS, (ev, name) => { if (name === 'Electron.lnk') dropStray(); }); } catch {}
+  });
 }
 
 // 다이어리 밖으로 나가는 링크는 이 창이 아니라 평소 쓰는 브라우저에서 열림
