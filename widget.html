@@ -23,14 +23,30 @@
 html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:var(--hand);color:var(--ink);user-select:none;-webkit-user-select:none;}
 button{font:inherit;color:inherit;-webkit-app-region:no-drag;}
 /* 달력(228) + 쪽지(230). 쪽지가 왼쪽에 열리면 순서를 뒤집어 달력은 제자리 (창이 왼쪽으로 넓어짐) */
-.wrap{display:flex;align-items:flex-start;height:100%;transform-origin:0 0;}   /* 크기 조절 중엔 왼쪽 위를 붙박고 늘어남 */
+/* 창 모서리에 붙여 둠. 크기 조절 중엔 끄는 모서리의 반대쪽 창 모서리에 붙어서(at-r·at-b) 창이 그쪽으로 넓어져도 제자리 */
+.wrap{position:fixed;left:0;top:0;display:flex;align-items:flex-start;transform-origin:0 0;}
+.wrap.at-r{left:auto;right:0;}
+.wrap.at-b{top:auto;bottom:0;}
 .wrap.left{flex-direction:row-reverse;}
 .cal,.note{position:relative;flex:none;margin:12px 8px 8px;border-radius:5px;box-shadow:0 0 0 1px rgba(94,74,54,.13),0 12px 20px -14px rgba(40,25,15,.6);}
 .cal::before,.note::before{content:'';position:absolute;top:-8px;left:50%;width:58px;height:16px;margin-left:-29px;transform:rotate(-3deg);pointer-events:none;
   background:repeating-linear-gradient(112deg,rgba(245,199,209,.92) 0 6px,rgba(255,243,245,.94) 6px 12px);box-shadow:0 2px 5px -2px rgba(90,64,56,.25);}
 
 /* ===== 달력 ===== */
-.cal{width:212px;height:280px;padding:7px 6px 6px;background:var(--grain-paper),linear-gradient(180deg,#FFFCF4,#FBF4E4);}
+/* 종이는 ::after 에 그려서 모서리를 잘라 접을 수 있게 함 (손잡이는 안 잘려서 마우스가 접힌 자리에 있어도 깜빡이지 않음).
+   --ftl·--fbl·--fbr: 왼쪽 위·왼쪽 아래·오른쪽 아래가 접힌 길이. 평소엔 음수라 자르는 선이 그림자 밖에 있음 */
+@property --ftl{syntax:'<length>';inherits:true;initial-value:-28px}
+@property --fbl{syntax:'<length>';inherits:true;initial-value:-28px}
+@property --fbr{syntax:'<length>';inherits:true;initial-value:-28px}
+.cal{width:212px;height:280px;padding:7px 6px 6px;background:none;box-shadow:none;isolation:isolate;
+  transition:--ftl .22s cubic-bezier(.2,.8,.3,1),--fbl .22s cubic-bezier(.2,.8,.3,1),--fbr .22s cubic-bezier(.2,.8,.3,1);}
+.cal::after{content:'';position:absolute;inset:0;z-index:-1;border-radius:5px;pointer-events:none;
+  background:var(--grain-paper),linear-gradient(180deg,#FFFCF4,#FBF4E4);box-shadow:0 0 0 1px rgba(94,74,54,.13),0 12px 20px -14px rgba(40,25,15,.6);
+  clip-path:polygon(calc(var(--ftl) + 40px) -40px,calc(100% + 40px) -40px,calc(100% + 40px) calc(100% - var(--fbr) - 40px),calc(100% - var(--fbr) - 40px) calc(100% + 40px),
+    calc(var(--fbl) + 40px) calc(100% + 40px),-40px calc(100% - var(--fbl) - 40px),-40px calc(var(--ftl) + 40px));}
+.cal:has(.grip.tl:hover),.cal:has(.grip.tl:focus-visible),.cal.drag-tl{--ftl:11px;}
+.cal:has(.grip.bl:hover),.cal:has(.grip.bl:focus-visible),.cal.drag-bl{--fbl:11px;}
+.cal:has(.grip.br:hover),.cal:has(.grip.br:focus-visible),.cal.drag-br{--fbr:11px;}
 .head{display:flex;align-items:center;height:30px;padding:0 2px;-webkit-app-region:drag;}   /* 여기를 잡고 끌면 위젯이 옮겨짐 */
 .book{width:22px;height:22px;border:none;border-radius:5px;background:none;padding:2px;cursor:pointer;flex:none;}
 .book svg{display:block;width:100%;height:100%;}
@@ -44,10 +60,19 @@ button{font:inherit;color:inherit;-webkit-app-region:no-drag;}
 .x{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border:none;border-radius:50%;background:#FFFDF5;box-shadow:0 0 0 1px rgba(94,74,54,.2);padding:0;font-size:10px;color:var(--ink2);cursor:pointer;opacity:0;transition:opacity .15s;}
 .cal:hover .x,.x:focus-visible{opacity:1;}
 .x:hover{color:var(--rose-deep);}
-/* 크기 조절 손잡이: 달력 오른쪽 아래 모서리, 마우스를 올릴 때만 (앱에서만, 쪽지가 열려 있으면 숨김) */
-.grip{position:absolute;right:2px;bottom:2px;z-index:2;width:16px;height:16px;border:none;border-radius:0 0 4px 0;padding:0;cursor:nwse-resize;touch-action:none;opacity:0;transition:opacity .15s;
-  background:linear-gradient(135deg,transparent 0 50%,var(--ink2) 50% 56%,transparent 56% 68%,var(--ink2) 68% 74%,transparent 74% 86%,var(--ink2) 86% 92%,transparent 92%);}
-.cal:hover .grip,.grip:focus-visible{opacity:1;}
+/* 크기 조절 손잡이: 왼쪽 위·왼쪽 아래·오른쪽 아래 모서리 (오른쪽 위는 닫기 ✕ 자리). 보이지 않는 15px 칸이고,
+   마우스를 올리면 그 모서리 종이가 접힘: 잘린 자리(::after) 안쪽에 같은 크기의 종이 뒷면(::before)이 보임. 앱에서만, 쪽지가 열려 있으면 숨김 */
+.grip{position:absolute;z-index:2;width:15px;height:15px;border:none;background:none;padding:0;touch-action:none;outline:none;}
+.grip.tl{left:0;top:0;cursor:nwse-resize;}
+.grip.bl{left:0;bottom:0;cursor:nesw-resize;}
+.grip.br{right:0;bottom:0;cursor:nwse-resize;}
+.grip::before{content:'';position:absolute;pointer-events:none;}
+.grip.tl::before{left:0;top:0;width:max(0px,var(--ftl));height:max(0px,var(--ftl));
+  background:linear-gradient(to top left,#E4D6B8 0,#F1E7D2 46%,#F7F0E0 50%,transparent 50%);filter:drop-shadow(1px 1px 1.2px rgba(70,50,30,.28));}
+.grip.bl::before{left:0;bottom:0;width:max(0px,var(--fbl));height:max(0px,var(--fbl));
+  background:linear-gradient(to bottom left,#E4D6B8 0,#F1E7D2 46%,#F7F0E0 50%,transparent 50%);filter:drop-shadow(1px -1px 1.2px rgba(70,50,30,.28));}
+.grip.br::before{right:0;bottom:0;width:max(0px,var(--fbr));height:max(0px,var(--fbr));
+  background:linear-gradient(to bottom right,#E4D6B8 0,#F1E7D2 46%,#F7F0E0 50%,transparent 50%);filter:drop-shadow(-1px -1px 1.2px rgba(70,50,30,.28));}
 .wrap.open .grip{display:none;}
 .dow,.grid{display:grid;grid-template-columns:repeat(7,1fr);}
 .dow{height:16px;font-size:10.5px;color:var(--ink3);text-align:center;line-height:15px;border-bottom:1px solid var(--pencil);}
@@ -113,7 +138,9 @@ button{font:inherit;color:inherit;-webkit-app-region:no-drag;}
     </div>
     <button class="x" type="button" onclick="closeWidget()" title="위젯 닫기" aria-label="위젯 닫기">✕</button>
     <div id="body"></div>
-    <button class="grip" id="grip" type="button" title="끌어서 크기 조절" aria-label="달력 크기 조절 (방향키로도 돼요)"></button>
+    <button class="grip tl" type="button" data-corner="tl" title="끌어서 크기 조절" aria-label="달력 크기 조절, 왼쪽 위 (방향키로도 돼요)"></button>
+    <button class="grip bl" type="button" data-corner="bl" title="끌어서 크기 조절" aria-label="달력 크기 조절, 왼쪽 아래 (방향키로도 돼요)"></button>
+    <button class="grip br" type="button" data-corner="br" title="끌어서 크기 조절" aria-label="달력 크기 조절, 오른쪽 아래 (방향키로도 돼요)"></button>
   </section>
   <aside class="note" id="note" aria-labelledby="n-title">
     <button class="n-x" type="button" onclick="closeNote()" aria-label="쪽지 닫기">✕</button>
@@ -277,6 +304,7 @@ async function openNote(k){
   openKey=k;
   document.getElementById('n-input').value='';setMsg('');
   if(!wasOpen){
+    document.getElementById('wrap').classList.remove('at-r','at-b');   // 크기 조절 뒤 오른쪽·아래에 붙어 있으면 창이 넓어질 때 달력이 밀림 (지금은 창=달력 크기라 겉보기 같음)
     var side=window.diaryWin&&diaryWin.note?await diaryWin.note(true):'right';   // 앱이면 창을 옆으로 넓힘 (오른쪽에 자리가 없으면 왼쪽)
     if(openKey!==k) return;   // 넓히는 사이에 닫았거나 다른 날을 눌렀음
     document.getElementById('wrap').classList.toggle('left',side==='left');
@@ -331,38 +359,49 @@ async function addPlan(e){
 function openBook(){if(window.diaryWin) diaryWin.send('book'); else location.href='./';}
 function closeWidget(){window.close();}   // 앱에서는 위젯 창만 닫힘 (책도 닫혀 있으면 앱이 꺼짐)
 
-// ----- 크기 조절: 오른쪽 아래 손잡이를 끌면 달력이 통째로 커지고 작아짐 (앱에서만) -----
-// 끄는 동안 창 크기를 계속 바꾸면 틱틱 끊겨서, 창은 시작할 때 한 번 가장 크게 넓혀 두고(main.js) 그림만 transform 으로 늘림.
-// 놓으면 같은 순간에 zoom 으로 바꿔 끼우고(겉보기 그대로) 창을 그 크기로 맞춤.
+// ----- 크기 조절: 왼쪽 위·왼쪽 아래·오른쪽 아래 손잡이를 끌면 달력이 통째로 커지고 작아짐 (앱에서만) -----
+// 끄는 모서리의 반대쪽 모서리는 제자리. 끄는 동안 창 크기를 계속 바꾸면 틱틱 끊겨서, 창은 시작할 때 한 번 끄는 쪽으로 가장 크게
+// 넓혀 두고(main.js) 그림만 transform 으로 늘림. 놓으면 같은 순간에 zoom 으로 바꿔 끼우고(겉보기 그대로) 창을 그 크기로 맞춤.
 // Electron 확대(setZoomFactor)는 주소가 같은 책 창까지 같이 커져서 CSS zoom 을 씀. 범위는 main.js 의 S_MIN/S_MAX 와 같게
 var SCALE_MIN=.8,SCALE_MAX=1.8,W0=228,H0=300;   // W0·H0: 배율 1일 때 창 크기 (main.js 의 W_BASE·W_H)
 (function(){
-  var grip=document.getElementById('grip'),wrap=document.getElementById('wrap');
-  if(!(window.diaryWin&&diaryWin.resize)){grip.hidden=true;return;}   // 브라우저나 예전 앱
+  var wrap=document.getElementById('wrap'),cal=wrap.querySelector('.cal'),grips=[].slice.call(document.querySelectorAll('.grip'));
+  if(!(window.diaryWin&&diaryWin.resize)){grips.forEach(function(g){g.hidden=true;});return;}   // 브라우저나 예전 앱
+  if(!diaryWin.corners) grips.forEach(function(g){if(g.dataset.corner!=='br') g.hidden=true;});   // 모서리를 모르는 앱은 오른쪽 아래만
   var scale=diaryWin.scale(),drag=null,raf=0;
   wrap.style.zoom=scale;
   function clamp(s){return Math.min(SCALE_MAX,Math.max(SCALE_MIN,s));}
-  function commit(s){scale=clamp(s);wrap.style.zoom=scale;wrap.style.transform='';diaryWin.resize('end',scale);}
-  grip.addEventListener('pointerdown',function(e){
-    if(e.button!==0) return;
-    e.preventDefault();grip.setPointerCapture(e.pointerId);
-    wrap.classList.remove('left');   // 쪽지가 닫혀 있어 겉보기는 같음. 남아 있으면 넓힌 창에서 달력이 오른쪽 끝으로 밀림
-    drag={x:e.screenX,y:e.screenY,to:scale};
-    diaryWin.resize('start');
-  });
-  grip.addEventListener('pointermove',function(e){
-    if(!drag) return;
-    // 대각선으로 끈 만큼: 가로·세로 변화를 원래 크기에 견줘 평균 (반올림 안 함 — 계단처럼 끊기지 않게)
-    drag.to=clamp(scale+((e.screenX-drag.x)/W0+(e.screenY-drag.y)/H0)/2);
-    if(!raf) raf=requestAnimationFrame(function(){raf=0;if(drag) wrap.style.transform='scale('+drag.to/scale+')';});
-  });
-  grip.addEventListener('lostpointercapture',function(){   // 놓았을 때와 취소됐을 때 모두
-    if(!drag) return;
-    var to=drag.to;drag=null;cancelAnimationFrame(raf);raf=0;commit(to);
-  });
-  grip.addEventListener('keydown',function(e){
-    var d=e.key==='ArrowUp'||e.key==='ArrowRight'?.1:e.key==='ArrowDown'||e.key==='ArrowLeft'?-.1:0;
-    if(d){e.preventDefault();commit(scale+d);}
+  // c: 끄는 모서리('tl'|'bl'|'br'). 달력을 반대쪽 창 모서리에 붙이고, 늘어나는 기준점도 그 모서리로
+  function anchor(c){
+    var l=c[1]==='l',t=c[0]==='t';
+    wrap.classList.remove('left');   // 쪽지가 닫혀 있어 겉보기는 같음. 남아 있으면 넓힌 창에서 달력이 밀림
+    wrap.classList.toggle('at-r',l);wrap.classList.toggle('at-b',t);
+    wrap.style.transformOrigin=(l?'100%':'0')+' '+(t?'100%':'0');
+  }
+  function commit(s,c){scale=clamp(s);wrap.style.zoom=scale;wrap.style.transform='';diaryWin.resize('end',scale,c);}
+  grips.forEach(function(grip){
+    var c=grip.dataset.corner,sx=c[1]==='r'?1:-1,sy=c[0]==='b'?1:-1;   // 바깥쪽으로 끌면 +
+    grip.addEventListener('pointerdown',function(e){
+      if(e.button!==0) return;
+      e.preventDefault();grip.setPointerCapture(e.pointerId);
+      anchor(c);cal.classList.add('drag-'+c);   // 끄는 동안 모서리는 접힌 채로
+      drag={x:e.screenX,y:e.screenY,to:scale};
+      diaryWin.resize('start',scale,c);
+    });
+    grip.addEventListener('pointermove',function(e){
+      if(!drag) return;
+      // 대각선으로 끈 만큼: 가로·세로 변화를 원래 크기에 견줘 평균 (반올림 안 함 — 계단처럼 끊기지 않게)
+      drag.to=clamp(scale+(sx*(e.screenX-drag.x)/W0+sy*(e.screenY-drag.y)/H0)/2);
+      if(!raf) raf=requestAnimationFrame(function(){raf=0;if(drag) wrap.style.transform='scale('+drag.to/scale+')';});
+    });
+    grip.addEventListener('lostpointercapture',function(){   // 놓았을 때와 취소됐을 때 모두
+      if(!drag) return;
+      var to=drag.to;drag=null;cancelAnimationFrame(raf);raf=0;cal.classList.remove('drag-'+c);commit(to,c);
+    });
+    grip.addEventListener('keydown',function(e){
+      var d=e.key==='ArrowUp'||e.key==='ArrowRight'?.1:e.key==='ArrowDown'||e.key==='ArrowLeft'?-.1:0;
+      if(d){e.preventDefault();anchor(c);commit(scale+d,c);}
+    });
   });
 })();
 document.addEventListener('keydown',function(e){if(e.key==='Escape') closeNote();});

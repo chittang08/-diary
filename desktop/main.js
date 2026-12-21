@@ -182,17 +182,20 @@ ipcMain.handle('widget-note', (e, open) => {
   }
   return noteLeft ? 'left' : 'right';
 });
-// 위젯 크기 조절 (widget.html 오른쪽 아래 손잡이). 끄는 동안 창 크기를 계속 바꾸면 투명 창이 틱틱 끊겨서,
-// 'start' 때 창을 가장 큰 크기로 한 번만 넓혀 두고(넓어진 곳은 투명) 페이지가 그림만 부드럽게 늘림 → 'end' 때 그 배율로 창을 맞추고 기억
+// 위젯 크기 조절 (widget.html 왼쪽 위·왼쪽 아래·오른쪽 아래 손잡이). 끄는 동안 창 크기를 계속 바꾸면 투명 창이 틱틱 끊겨서,
+// 'start' 때 창을 끄는 쪽으로 가장 큰 크기까지 한 번만 넓혀 두고(넓어진 곳은 투명) 페이지가 그림만 부드럽게 늘림 → 'end' 때 그 배율로 창을 맞추고 기억.
+// 끄는 모서리의 반대쪽 모서리는 화면에서 제자리 (페이지도 달력을 그 창 모서리에 붙여 둠)
 ipcMain.on('widget-scale', (e) => { e.returnValue = wScale; });
-ipcMain.on('widget-resize', (e, phase, s) => {
+ipcMain.on('widget-resize', (e, phase, s, corner) => {
   if (!widget || e.sender !== widget.webContents) return;
-  const b = widget.getBounds();
-  if (phase === 'start') return widget.setBounds({ x: b.x, y: b.y, width: sz(W_BASE, S_MAX), height: sz(W_H, S_MAX) });
+  const b = widget.getBounds(), c = /^(tl|bl|br)$/.test(corner) ? corner : 'br';
+  const L = c[1] === 'l', T = c[0] === 't';
+  const fit = (w, h) => ({ x: L ? b.x + b.width - w : b.x, y: T ? b.y + b.height - h : b.y, width: w, height: h });
+  if (phase === 'start') return widget.setBounds(fit(sz(W_BASE, S_MAX), sz(W_H, S_MAX)));
   wScale = clampScale(s);
   // 화면 끝에서 키워서 밖으로 삐져나갔으면 안으로 당김 (다시 켤 때 createWidget 이 하는 것과 같게)
-  const w = sz(W_BASE), h = sz(W_H), wa = screen.getDisplayMatching(b).workArea;
-  widget.setBounds({ x: Math.min(Math.max(b.x, wa.x), wa.x + wa.width - w), y: Math.min(Math.max(b.y, wa.y), wa.y + wa.height - h), width: w, height: h });
+  const r = fit(sz(W_BASE), sz(W_H)), wa = screen.getDisplayMatching(r).workArea;
+  widget.setBounds({ x: Math.min(Math.max(r.x, wa.x), wa.x + wa.width - r.width), y: Math.min(Math.max(r.y, wa.y), wa.y + wa.height - r.height), width: r.width, height: r.height });
   savePos();
 });
 
