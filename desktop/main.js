@@ -91,9 +91,17 @@ function openBook() {
 
 // ===== 바탕화면 달력 위젯 =====
 // 크기는 widget.html 과 맞춤: 달력 228×300, 날짜 쪽지가 열리면 옆으로 230 넓어짐 (오른쪽에 자리가 없으면 왼쪽으로)
-const W_BASE = 228, W_H = 300, W_NOTE = 230;
-let widget = null, noteLeft = false;
+// 모서리 손잡이로 키우고 줄일 수 있어서 모든 크기에 배율(wScale)을 곱함 (범위는 widget.html 의 SCALE_MIN/MAX 와 같게)
+const W_BASE = 228, W_H = 300, W_NOTE = 230, S_MIN = 0.8, S_MAX = 1.8;
+let widget = null, noteLeft = false, wScale = 1;
+const sz = (n, s = wScale) => Math.round(n * s);
+const clampScale = (s) => Math.min(S_MAX, Math.max(S_MIN, Number(s) || 1));
 const posFile = () => path.join(app.getPath('userData'), 'widget.json');
+function savePos() {
+  if (!widget) return;
+  const [wx, wy] = widget.getPosition();
+  fs.writeFile(posFile(), JSON.stringify({ x: wx + (noteLeft ? sz(W_NOTE) : 0), y: wy, scale: wScale }), () => {});   // 쪽지를 닫았을 때의 자리로 기억
+}
 // raise: 사람이 직접 켰거나 꺼내기를 눌렀을 때만 한 번 위로 보여 줌 (컴퓨터 켤 때 자동 실행은 바탕화면에 조용히)
 function showWidget(raise) {
   if (!widget) return createWidget(raise);
@@ -105,22 +113,20 @@ function createWidget(raise) {
   let pos = null;
   try { pos = JSON.parse(fs.readFileSync(posFile(), 'utf8')); } catch (e) { /* 처음이면 없음 */ }
   // 기억한 자리가 화면 밖이면(모니터를 뺐을 때 등) 가장 가까운 화면 안으로 당김. 처음엔 오른쪽 위 (아이콘은 보통 왼쪽 위부터 참)
-  const wa = (pos ? screen.getDisplayMatching({ x: pos.x, y: pos.y, width: W_BASE, height: W_H }) : screen.getPrimaryDisplay()).workArea;
-  const x = Math.min(Math.max(pos ? pos.x : wa.x + wa.width - W_BASE - 24, wa.x), wa.x + wa.width - W_BASE);
-  const y = Math.min(Math.max(pos ? pos.y : wa.y + 24, wa.y), wa.y + wa.height - W_H);
+  wScale = clampScale(pos && pos.scale);
+  const ww = sz(W_BASE), wh = sz(W_H);
+  const wa = (pos ? screen.getDisplayMatching({ x: pos.x, y: pos.y, width: ww, height: wh }) : screen.getPrimaryDisplay()).workArea;
+  const x = Math.min(Math.max(pos ? pos.x : wa.x + wa.width - ww - 24, wa.x), wa.x + wa.width - ww);
+  const y = Math.min(Math.max(pos ? pos.y : wa.y + 24, wa.y), wa.y + wa.height - wh);
   noteLeft = false;
   widget = new BrowserWindow({
-    x, y, width: W_BASE, height: W_H, useContentSize: true, title: '다이어리 달력',
+    x, y, width: ww, height: wh, useContentSize: true, title: '다이어리 달력',
     frame: false, transparent: true, hasShadow: false, show: false, skipTaskbar: true,
     resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
     icon: ICON, webPreferences: { preload: PRELOAD },
   });
   widget.once('ready-to-show', () => { widget.showInactive(); pinToDesktop(widget, raise); });   // 다른 걸 하던 중이면 포커스를 뺏지 않음
-  widget.on('moved', () => {
-    if (!widget) return;
-    const [wx, wy] = widget.getPosition();
-    fs.writeFile(posFile(), JSON.stringify({ x: wx + (noteLeft ? W_NOTE : 0), y: wy }), () => {});   // 쪽지를 닫았을 때의 자리로 기억
-  });
+  widget.on('moved', savePos);
   widget.on('closed', () => { widget = null; });
   widget.loadURL(SITE + 'widget.html');
   widget.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
@@ -164,17 +170,30 @@ ipcMain.on('win', (e, cmd) => {
 ipcMain.handle('widget-note', (e, open) => {
   if (!widget || e.sender !== widget.webContents) return 'right';
   const b = widget.getBounds();
-  const isOpen = b.width > W_BASE;
+  const isOpen = b.width > sz(W_BASE);
   if (open && !isOpen) {
     const wa = screen.getDisplayMatching(b).workArea;
-    noteLeft = b.x + W_BASE + W_NOTE > wa.x + wa.width;   // moved 가 바로 불려도 맞게 setBounds 전에 정함
-    widget.setBounds({ x: noteLeft ? b.x - W_NOTE : b.x, y: b.y, width: W_BASE + W_NOTE, height: W_H });
+    noteLeft = b.x + sz(W_BASE) + sz(W_NOTE) > wa.x + wa.width;   // moved 가 바로 불려도 맞게 setBounds 전에 정함
+    widget.setBounds({ x: noteLeft ? b.x - sz(W_NOTE) : b.x, y: b.y, width: sz(W_BASE) + sz(W_NOTE), height: sz(W_H) });
   } else if (!open && isOpen) {
-    const x = noteLeft ? b.x + W_NOTE : b.x;
+    const x = noteLeft ? b.x + sz(W_NOTE) : b.x;
     noteLeft = false;
-    widget.setBounds({ x, y: b.y, width: W_BASE, height: W_H });
+    widget.setBounds({ x, y: b.y, width: sz(W_BASE), height: sz(W_H) });
   }
   return noteLeft ? 'left' : 'right';
+});
+// 위젯 크기 조절 (widget.html 오른쪽 아래 손잡이). 끄는 동안 창 크기를 계속 바꾸면 투명 창이 틱틱 끊겨서,
+// 'start' 때 창을 가장 큰 크기로 한 번만 넓혀 두고(넓어진 곳은 투명) 페이지가 그림만 부드럽게 늘림 → 'end' 때 그 배율로 창을 맞추고 기억
+ipcMain.on('widget-scale', (e) => { e.returnValue = wScale; });
+ipcMain.on('widget-resize', (e, phase, s) => {
+  if (!widget || e.sender !== widget.webContents) return;
+  const b = widget.getBounds();
+  if (phase === 'start') return widget.setBounds({ x: b.x, y: b.y, width: sz(W_BASE, S_MAX), height: sz(W_H, S_MAX) });
+  wScale = clampScale(s);
+  // 화면 끝에서 키워서 밖으로 삐져나갔으면 안으로 당김 (다시 켤 때 createWidget 이 하는 것과 같게)
+  const w = sz(W_BASE), h = sz(W_H), wa = screen.getDisplayMatching(b).workArea;
+  widget.setBounds({ x: Math.min(Math.max(b.x, wa.x), wa.x + wa.width - w), y: Math.min(Math.max(b.y, wa.y), wa.y + wa.height - h), width: w, height: h });
+  savePos();
 });
 
 if (!app.requestSingleInstanceLock()) app.quit();   // 이미 떠 있으면 새로 띄우지 않음
