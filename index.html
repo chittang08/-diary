@@ -388,7 +388,8 @@ body.cover-on{overflow:hidden;}
 /* 약속 쪽지: 날짜 창 왼쪽. 옆에 자리가 없으면(폰·앱 창) 저절로 날짜 창 위로 올라감 */
 .day-pair{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:18px 22px;width:min(760px,100%);margin:auto;}
 .day-pair .day-card{margin:0;}
-.plan-card{position:relative;flex:1 1 230px;max-width:480px;box-sizing:border-box;padding:22px 16px 14px;border-radius:4px 7px 5px 6px;transform:rotate(-1.2deg);
+.day-side{flex:1 1 230px;max-width:480px;display:flex;flex-direction:column;gap:24px;}
+.plan-card{position:relative;box-sizing:border-box;padding:22px 16px 14px;border-radius:4px 7px 5px 6px;transform:rotate(-1.2deg);
   background:var(--grain-paper),var(--rule-soft),linear-gradient(180deg,#FFFBEA,#FBF1D6);
   box-shadow:0 0 0 1px rgba(94,74,54,.12),0 24px 40px -26px rgba(40,25,15,.65);}
 .plan-card::before{content:'';position:absolute;top:-8px;left:22px;width:64px;height:18px;transform:rotate(-4deg);pointer-events:none;
@@ -412,6 +413,42 @@ body.cover-on{overflow:hidden;}
 .plan-add button:disabled{opacity:.5;cursor:default;}
 .plan-msg{font-family:var(--hand);font-size:13px;color:var(--rose-deep);}
 .plan-msg:empty{display:none;}
+/* 하루 한 줄: 약속 쪽지 밑의 편지 봉투 (세로로 쌓이는 폭에서는 날짜 바로 밑). 편지지는 봉투 몸통에 78px 꽂혀 있음 (JS 의 LN_TUCK, LN_BODY 와 같은 값) */
+.line-env{position:relative;isolation:isolate;width:100%;max-width:320px;margin:2px auto 0;display:flex;flex-direction:column;justify-content:flex-end;
+  perspective:800px;transform:rotate(.7deg);font-family:var(--hand);color:var(--ink);}
+.day-card .line-env{margin:4px auto 20px;transform:none;}
+.ln-let{position:relative;z-index:2;flex:none;margin:0 11px -78px;padding:11px 13px 84px;border-radius:3px 4px 0 0;
+  background:var(--grain-paper),linear-gradient(180deg,#FFFEFA,#FBF5E6);box-shadow:0 0 0 1px rgba(94,74,54,.13),0 -4px 14px -8px rgba(40,25,15,.45);}
+.ln-title{font-size:14.5px;line-height:1.3;color:var(--ink2);}
+.ln-let textarea{display:block;width:100%;height:27px;margin-top:2px;padding:0;border:none;border-radius:0;outline:none;resize:none;overflow:hidden;font-family:var(--hand);font-size:17.5px;line-height:27px;color:var(--ink);
+  background:repeating-linear-gradient(180deg,transparent 0 26px,rgba(88,128,152,.32) 26px 27px);}
+.ln-let textarea::placeholder{color:var(--ink3);opacity:1;}
+.ln-let textarea:focus{background-color:rgba(247,219,132,.18);}
+.ln-go{display:block;margin:7px 0 0 auto;border:1.4px solid rgba(161,90,102,.5);border-radius:999px;background:rgba(255,253,245,.85);padding:3px 13px;font-family:var(--hand);font-size:15px;color:var(--rose-deep);cursor:pointer;}
+.ln-go:hover{background:rgba(246,201,210,.45);}
+.ln-go:disabled{opacity:.5;cursor:default;}
+.ln-one{padding:2px 0 5px;border-bottom:1px solid rgba(88,128,152,.32);}
+.ln-one+.ln-one{padding-top:7px;}
+.ln-one em{display:block;font-style:normal;font-size:13.5px;line-height:1.3;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ln-one span{display:block;font-size:18px;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere;}
+.ln-one.none span{font-size:15px;color:var(--ink3);}
+.ln-msg{margin-top:5px;font-size:13px;line-height:1.35;color:var(--rose-deep);}
+.ln-msg:empty{display:none;}
+.ln-body{position:relative;flex:none;height:120px;}
+.ln-body>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
+.ln-bk{z-index:0;}
+.ln-fr{z-index:3;filter:drop-shadow(0 9px 8px rgba(40,25,15,.3));}
+.ln-flap{position:absolute;z-index:4;left:0;top:0;width:100%;height:64px;transform-origin:50% 0;transform-style:preserve-3d;}
+.ln-flap svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 2px 2px rgba(60,45,30,.16));}
+.ln-flap b{position:absolute;left:0;right:0;top:9px;text-align:center;font-weight:400;font-size:16px;color:#7A5B45;-webkit-backface-visibility:hidden;backface-visibility:hidden;}
+.line-env.out .ln-flap{transform:rotateX(180deg);z-index:1;}
+.ln-seals{position:absolute;z-index:5;left:0;right:0;top:44px;display:flex;justify-content:center;gap:4px;}
+.ln-seal{width:38px;height:38px;overflow:hidden;border-radius:50%;display:grid;place-items:center;border:1.4px dashed rgba(94,74,54,.45);background:rgba(255,250,238,.9);font-size:12.5px;white-space:nowrap;color:var(--ink2);}
+.ln-seal.on{border:none;background:radial-gradient(circle,#FFFEFB 62%,#F4EBDA);box-shadow:0 2px 5px rgba(60,45,30,.35);transform:rotate(-7deg);color:var(--rose-deep);}
+.ln-seal.on+.ln-seal.on{transform:rotate(6deg);}
+.ln-seal svg{width:28px;height:28px;display:block;}
+.ln-hint{position:absolute;z-index:5;left:8px;right:8px;bottom:9px;text-align:center;font-size:14px;line-height:1.35;color:#6B5444;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ln-peek{position:absolute;inset:0;z-index:6;border:none;border-radius:6px;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 .mood{margin:0 0 16px;padding:10px 12px 12px;border:1.2px dashed rgba(94,74,54,.28);border-radius:10px;background:var(--grain-paper),#FFFDF7;}   /* 불투명: 카드의 노트 줄이 도형을 가로질러 잘려 보이지 않게 */
 .mood-label{font-family:var(--hand);font-size:15px;color:var(--ink2);}
 .mood-shapes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:320px;margin:4px auto 0;}
@@ -436,6 +473,8 @@ body.cover-on{overflow:hidden;}
 .cal-day:has(.cal-moods) .cal-pola{width:56%;}   /* 자리는 그대로, 조금 작게 해서 뒤의 도형이 둘레로 보임 */
 .cal-day:has(.cal-moods) .cal-pola.empty{display:none;}
 .cal-day:has(.cal-moods) .cal-num{background:rgba(255,253,245,.9);box-shadow:0 0 0 1px rgba(94,74,54,.08);}   /* 색 위에서도 날짜가 읽히게 */
+.cal-letter{position:absolute;z-index:2;right:5px;top:6px;width:clamp(16px,24%,24px);pointer-events:none;transform:rotate(7deg);filter:drop-shadow(0 1px 1.5px rgba(60,45,30,.35));}   /* 짝꿍은 하루 한 줄을 넣었고 나는 아직인 날 */
+.cal-letter svg{display:block;width:100%;height:auto;}
 .cal-moods path[fill-opacity],.mood-partner path[fill-opacity]{fill-opacity:.45;}   /* 작게 그리면 칠한 결이 뭉개져 색이 흐려지니 바탕색을 조금 진하게 */
 .day-photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px;margin-bottom:14px;}
 .day-photos:empty{display:none;}
@@ -491,6 +530,7 @@ body.cover-on{overflow:hidden;}
   .cal-pola{width:86%;top:54%;}
   /* 좁은 칸: 날짜 동그라미 아래로 도형을 내림 */
   .cal-moods svg{top:56%;width:116%;}
+  .cal-letter{top:auto;right:auto;left:3px;bottom:4px;width:15px;}   /* 칸이 작아 위에 두면 날짜 숫자를 가림 */
   .cal-day:has(.cal-moods) .cal-pola{width:56%;}
   .cal-num{min-width:20px;height:20px;margin:-3px -3px;}
   .cal-count{font-size:9.5px;padding:0 4px;right:2px;bottom:2px;}
@@ -1136,6 +1176,7 @@ else if(new URLSearchParams(location.search).has('shell')){
 <!-- 날짜 하나: 그날 사진 보기 · 붙이기 -->
 <div id="day-sheet" class="day-sheet" hidden>
   <div class="day-pair" id="day-pair">
+  <div class="day-side" id="day-side">
   <aside class="plan-card" id="plan-card" aria-labelledby="plan-head">
     <div class="plan-head" id="plan-head">약속</div>
     <ul class="plan-list" id="plan-list"></ul>
@@ -1146,6 +1187,8 @@ else if(new URLSearchParams(location.search).has('shell')){
     </form>
     <div class="plan-msg" id="plan-msg" role="status"></div>
   </aside>
+  <section class="line-env" id="line-env" aria-label="하루 한 줄" aria-live="polite" hidden></section>
+  </div>
   <div class="day-card" role="dialog" aria-labelledby="day-title">
     <button type="button" class="day-close" onclick="closeDay()" aria-label="닫기">✕</button>
     <div class="day-title" id="day-title"></div>
@@ -1492,6 +1535,8 @@ function calToday(){var n=new Date();calGo(n.getFullYear(),n.getMonth());}
 var monthPhotos={};     // {'YYYY-MM-DD': [{id,storage_path,uploader_id,url}, ...]} 지금 보는 달
 var monthMoods={};      // {'YYYY-MM-DD': {user_id: {id, shape, color}}} 지금 보는 달 (entries 표)
 var monthPlans={};      // {'YYYY-MM-DD': [{id, author_id, plan_date, title}, ...]} 지금 보는 달의 약속 (적은 순서)
+var monthLines={};      // {'YYYY-MM-DD': {작성자id: 글}} 하루 한 줄. 짝꿍 글은 내가 쓴 날 것만 들어 있음 (서버가 안 보내 줌)
+var monthSealed={};     // {'YYYY-MM-DD': true} 짝꿍은 넣었고 나는 아직인 날
 var photoUrlCache={};   // storage_path → {url, exp}
 var SIGN_SECS=7*24*3600;   // 열람 주소 유효 기간 (7일). 화면에 돌아오거나 당겨서 새로고침하면 어차피 새로 받음
 var openDayKey=null;
@@ -1505,7 +1550,7 @@ async function signPaths(paths){
   (r.data||[]).forEach(function(x){if(x.signedUrl&&x.path) photoUrlCache[x.path]={url:x.signedUrl,exp:Date.now()+SIGN_SECS*1000};});
 }
 async function loadMonthPhotos(){
-  if(!sb||!me||!couple){monthPhotos={};monthMoods={};monthPlans={};renderMonthPhotos();if(openDayKey)renderDaySheet();return;}
+  if(!sb||!me||!couple){monthPhotos={};monthMoods={};monthPlans={};monthLines={};monthSealed={};renderMonthPhotos();if(openDayKey)renderDaySheet();return;}
   // 지역 그릇에 다 담은 뒤 한 번에 바꿔 끼움 (시작할 때 불러오기가 두 번 겹쳐도 사진이 두 번 담기지 않게)
   var y=calYear,mo=calMonth,photos={},moods={},plans={};
   var first=calKey(new Date(calYear,calMonth,1)),last=calKey(new Date(calYear,calMonth+1,0));
@@ -1516,7 +1561,8 @@ async function loadMonthPhotos(){
     sb.from('entries').select('id,author_id,entry_date,mood')
       .eq('couple_id',couple.id).gte('entry_date',first).lte('entry_date',last),
     sb.from('plans').select('id,author_id,plan_date,title')
-      .eq('couple_id',couple.id).gte('plan_date',first).lte('plan_date',last).order('created_at')
+      .eq('couple_id',couple.id).gte('plan_date',first).lte('plan_date',last).order('created_at'),
+    fetchLines(first,last)
   ]);
   var r=qs[0];
   if(r.error) throw r.error;
@@ -1533,16 +1579,17 @@ async function loadMonthPhotos(){
     (photos[p.taken_on]=photos[p.taken_on]||[]).push(p);
   });
   if(y!==calYear||mo!==calMonth) return;   // 그사이 다른 달로 넘겼으면 버림
-  monthPhotos=photos;monthMoods=moods;monthPlans=plans;
+  monthPhotos=photos;monthMoods=moods;monthPlans=plans;monthLines=qs[3].lines;monthSealed=qs[3].sealed;
   renderMonthPhotos();
   if(openDayKey) renderDaySheet();
 }
 // 달력 칸 안에 그날 첫 사진을 깔고, 여러 장이면 장수를 표시
 function renderMonthPhotos(){
   document.querySelectorAll('#cal-grid .cal-day').forEach(function(cell){
-    cell.querySelectorAll('.cal-pola,.cal-count,.cal-moods').forEach(function(x){x.remove();});
+    cell.querySelectorAll('.cal-pola,.cal-count,.cal-moods,.cal-letter').forEach(function(x){x.remove();});
     cell.classList.toggle('has-plan',!!(monthPlans[cell.dataset.date]||[]).length);   // 앞뒤 달 날짜는 monthPlans 에 없어서 안 그려짐
     if(cell.classList.contains('other')) return;   // 앞뒤 달 날짜는 틀도 없이 흐리게만
+    if(monthSealed[cell.dataset.date]) cell.insertAdjacentHTML('beforeend',CAL_LETTER);
     var moods=[moodOf(cell.dataset.date,me&&me.id),moodOf(cell.dataset.date,partner&&partner.id)].filter(function(x){return x&&x.shape;});
     if(moods.length){
       var mm=document.createElement('span');
@@ -1584,11 +1631,14 @@ function openDay(key){
   moodColor=mine&&mine.color||null;
   document.getElementById('plan-input').value='';   // 다른 날짜에 쓰던 글이 따라오지 않게
   setPlanMsg('');
+  lineOut=lineEdit=false;lineSig='';
   renderDaySheet();
   document.getElementById('day-sheet').hidden=false;
+  if(me&&couple) refreshLine(key).then(function(){if(openDayKey===key) renderLine();}).catch(function(e){console.error('line:',e);});
 }
 function closeDay(){
   openDayKey=null;
+  lineRun++;lineSig='';
   document.getElementById('day-sheet').hidden=true;
   setDayMsg('');
 }
@@ -1597,7 +1647,7 @@ function closeDay(){
 function setPlanMsg(text){document.getElementById('plan-msg').textContent=text||'';}
 function renderPlans(){
   var list=monthPlans[openDayKey]||[],ul=document.getElementById('plan-list');
-  document.getElementById('plan-card').hidden=!(me&&couple);
+  document.getElementById('day-side').hidden=!(me&&couple);
   ul.innerHTML='';
   list.forEach(function(p){
     var li=document.createElement('li');li.className='plan-item';
@@ -1642,6 +1692,206 @@ async function deletePlan(p){
   renderMonthPhotos();
   if(openDayKey) renderPlans();
 }
+
+// --- 하루 한 줄: 편지 봉투. 둘 다 넣어야 열림 (day_lines 표) ---
+// 규칙은 서버(RLS)가 지킴: 짝꿍 글은 내가 쓰기 전엔 안 옴 · 새 글은 어제부터 · 짝꿍이 먼저 쓴 날은 언제든 · 열리면 못 고침
+var LN_BODY=120,LN_TUCK=78;   // 봉투 높이, 편지지가 꽂힌 깊이 (CSS 와 같은 값)
+var LN_INK='stroke="rgba(94,74,54,.32)" stroke-width="1.1" vector-effect="non-scaling-stroke"';
+var CAL_LETTER='<span class="cal-letter" role="img" aria-label="짝꿍이 넣은 편지가 있어요"><svg viewBox="0 0 26 19"><rect x="1" y="1" width="24" height="17" rx="1.8" fill="#FBF0D8" stroke="#8A6A4F" stroke-width="1.3"/><path d="M1.6 2L13 10.8L24.4 2" fill="#F2E0BD" stroke="#8A6A4F" stroke-width="1.3" stroke-linejoin="round"/><circle cx="13" cy="10.2" r="2.9" fill="#D8453A"/></svg></span>';
+var lineOut=false;      // 봉해 둔 내 글을 꺼내 보는 중
+var lineEdit=false;     // 넣은 글을 고치는 중
+var lineSig='',lineRun=0,lineQuery=0,lineBusy=false;   // 지금 그려 둔 모습 / 장면 번호 / 물어본 번호 / 저장 중
+async function fetchLines(first,last){
+  var qs=await Promise.all([
+    sb.from('day_lines').select('author_id,line_date,body').eq('couple_id',couple.id).gte('line_date',first).lte('line_date',last),
+    sb.rpc('sealed_line_dates',{p_from:first,p_to:last})
+  ]);
+  if(qs[0].error) throw qs[0].error;
+  if(qs[1].error) throw qs[1].error;
+  var out={lines:{},sealed:{}};
+  qs[0].data.forEach(function(l){(out.lines[l.line_date]=out.lines[l.line_date]||{})[l.author_id]=l.body;});
+  qs[1].data.forEach(function(d){out.sealed[d]=true;});
+  return out;
+}
+// 그날 편지만 다시 물어봄. 늦게 온 옛 대답이 새 대답을 덮지 않게 번호를 봄
+async function refreshLine(key){
+  var q=++lineQuery,r=await fetchLines(key,key),was=!!monthSealed[key];
+  if(q!==lineQuery) return;
+  monthLines[key]=r.lines[key]||{};
+  if(r.sealed[key]) monthSealed[key]=true; else delete monthSealed[key];
+  if(was!==!!r.sealed[key]) renderMonthPhotos();
+}
+// 열리는 장면을 이 기기에서 봤는지 (먼저 쓴 사람도 처음 한 번은 보게)
+function lineSeen(key,mark){
+  var k='line-seen:'+me.id,l=[];
+  try{l=JSON.parse(localStorage.getItem(k))||[];if(mark&&l.indexOf(key)<0) localStorage.setItem(k,JSON.stringify(l.concat(key)));}catch(e){}
+  return l.indexOf(key)>=0;
+}
+// 지금 보여줄 모습: write 적는 편지지 · shut 봉해짐 · mine 내 글만 꺼냄 · open 열림. 보여줄 게 없는 날은 null
+function lineState(){
+  var key=openDayKey;
+  if(!me||!couple||!key) return null;
+  var d=monthLines[key]||{},mine=d[me.id]||'',yours=partner&&d[partner.id]||'',sealed=!mine&&!!monthSealed[key];
+  var solo=!partner&&isSolo(),recent=key>=lockBefore()&&key<=calKey(new Date());
+  var view=!mine?(recent||sealed?'write':''):yours?'open':lineEdit?'write':solo?'open':lineOut?'mine':'shut';
+  if(!view) return null;
+  var o={key:key,view:view,mine:mine,yours:yours,sealed:sealed,solo:solo,canEdit:!yours&&(!solo||recent),
+    who:nickOf(me.id),whose:partner?nickOf(partner.id):'짝꿍',moods:[moodOf(key,me.id),partner?moodOf(key,partner.id):null]};
+  o.sig=JSON.stringify(o);
+  return o;
+}
+function renderLine(){
+  var box=document.getElementById('line-env'),o=lineState();
+  box.hidden=!o;
+  if(!o){lineRun++;lineSig='';return;}
+  if(o.sig===lineSig) return;   // 장면이 나오는 중이거나 바뀐 게 없음
+  if(o.yours&&!lineSeen(o.key)){playLine(o,false);return;}
+  lineRun++;lineSig=o.sig;
+  drawLine(o,o.view);
+}
+function drawLine(o,view){
+  var box=document.getElementById('line-env'),old=box.querySelector('textarea'),out=view!=='shut';
+  // 적는 중에 다시 그려져도 적던 글과 커서는 그대로
+  var keep=view==='write'&&old&&old.dataset.key===o.key?{text:old.value,focus:document.activeElement===old,a:old.selectionStart,b:old.selectionEnd}:null;
+  if(box.getAnimations) box.getAnimations().forEach(function(a){a.cancel();});
+  box.classList.toggle('out',out);
+  box.innerHTML='<div class="ln-body"><svg class="ln-bk" viewBox="0 0 230 120" preserveAspectRatio="none" aria-hidden="true"><rect x="1" y="1" width="228" height="118" rx="5" fill="#DCC69D" '+LN_INK+'/></svg>'+
+    '<svg class="ln-fr" viewBox="0 0 230 120" preserveAspectRatio="none" aria-hidden="true"><path d="M1 3L115 66L229 3V114Q229 119 224 119H6Q1 119 1 114Z" fill="#F7EAD0" '+LN_INK+'/><path d="M3 117L94 55M227 117L136 55" fill="none" '+LN_INK+'/></svg>'+
+    '<div class="ln-flap" aria-hidden="true"><svg viewBox="0 0 230 64" preserveAspectRatio="none"><path d="M5 1H225Q231 2 226 5L122 60Q115 65 108 60L4 5Q-1 2 5 1Z" fill="#F2E0BD" '+LN_INK+'/></svg><b>하루 한 줄</b></div>'+
+    '<div class="ln-seals"></div><div class="ln-hint"></div></div>';
+  var body=box.firstChild,seals=body.querySelector('.ln-seals');
+  function add(parent,tag,cls,text){var el=document.createElement(tag);if(cls) el.className=cls;if(text) el.textContent=text;parent.appendChild(el);return el;}
+  function cut(name,n){return Array.from(name).slice(0,n).join('');}   // 이모지가 반쪽으로 잘리지 않게
+  function seal(on,mood,name){
+    var el=add(seals,'div','ln-seal'+(on?' on':''));
+    if(on&&mood&&mood.shape) el.innerHTML=moodSvg(mood.shape,mood.color); else el.textContent=cut(name,3);
+  }
+  seal(!!o.mine,o.moods[0],o.who);
+  if(!o.solo) seal(o.sealed||!!o.yours,o.moods[1],o.whose);
+  var whose=cut(o.whose,6)+(cut(o.whose,6)===o.whose?'':'…'),d=calParse(o.key);
+  body.querySelector('.ln-hint').textContent=view==='open'?(d.getMonth()+1)+'월 '+d.getDate()+'일'
+    :o.solo?(view==='write'?'한 줄을 넣어 보세요':'')
+    :!partner?(view==='write'?'짝꿍이 오면 같이 열어요':'짝꿍을 기다리고 있어요')
+    :o.yours?'':o.sealed?whose+'의 한 줄이 들어 있어요':o.mine?whose+'의 한 줄을 기다려요':'둘 다 넣으면 열려요';
+  if(!o.solo&&!o.yours&&(view==='shut'||view==='mine')){
+    var peek=add(body,'button','ln-peek');
+    peek.type='button';peek.setAttribute('aria-label',view==='mine'?'내 글 다시 넣기':'내가 쓴 글 보기');peek.onclick=peekLine;
+  }
+  if(!out) return;
+  var let_=document.createElement('div');let_.className='ln-let';box.insertBefore(let_,body);
+  function one(name,text,none){var p=add(let_,'div','ln-one'+(none?' none':''));add(p,'em','',name);add(p,'span','',text);}
+  if(view==='write'){
+    var isToday=o.key===calKey(new Date());
+    add(let_,'div','ln-title','하루 한 줄');
+    var ta=add(let_,'textarea');
+    ta.id='line-input';ta.rows=1;ta.maxLength=40;ta.dataset.key=o.key;ta.placeholder=(isToday?'오늘을':'이날을')+' 한 줄로 적어 주세요';ta.setAttribute('aria-label','하루 한 줄');
+    ta.value=keep?keep.text:o.mine;
+    ta.oninput=function(){ta.style.height='';if(ta.scrollHeight) ta.style.height=ta.scrollHeight+'px';};
+    ta.onkeydown=function(e){if(e.key==='Enter'){if(e.isComposing||e.keyCode===229) return;e.preventDefault();saveLine();}};
+    ta.oninput();
+    if(keep&&keep.focus){ta.focus();ta.setSelectionRange(keep.a,keep.b);}
+  }else{
+    one(o.who,o.mine);
+    if(view==='mine') one(o.whose,partner?'아직 안 썼어요':'아직 안 왔어요',true);
+    else if(o.yours) one(o.whose,o.yours);
+  }
+  if(view==='write'||o.canEdit){
+    var go=add(let_,'button','ln-go',view==='write'?'적기':'고치기');
+    go.type='button';go.onclick=view==='write'?saveLine:editLine;
+  }
+  add(let_,'div','ln-msg').setAttribute('role','status');
+}
+function setLineMsg(text){var el=document.querySelector('#line-env .ln-msg');if(el) el.textContent=text||'';}
+function editLine(){
+  lineEdit=true;lineOut=false;renderLine();
+  var ta=document.getElementById('line-input');
+  if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);}
+}
+async function saveLine(){
+  var ta=document.getElementById('line-input'),go=document.querySelector('#line-env .ln-go'),key=openDayKey;
+  if(lineBusy||!ta||!key||!me||!couple) return;
+  var body=ta.value.replace(/\s+/g,' ').trim(),had=!!(monthLines[key]||{})[me.id];
+  if(!body){setLineMsg('한 줄 적어 주세요');ta.focus();return;}
+  lineBusy=true;go.disabled=true;setLineMsg('');
+  try{
+    var r=had?await sb.from('day_lines').update({body:body}).eq('author_id',me.id).eq('line_date',key).select('body')
+             :await sb.from('day_lines').insert({couple_id:couple.id,line_date:key,body:body});
+    var twice=!!r.error&&r.error.code==='23505';   // 다른 기기에서 이미 적은 날
+    if(r.error&&!twice) throw r.error;
+    await refreshLine(key);   // 짝꿍도 썼으면 이제 서버가 글을 보내 줌
+    if(openDayKey!==key) return;
+    var now=lineState();
+    if(twice&&!now.yours){   // 적은 글을 버리지 않고, 한 번 더 누르면 바꾸게
+      lineEdit=true;renderLine();
+      setLineMsg('이미 적은 글이 있어요. 한 번 더 누르면 이 글로 바꿔요');
+      return;
+    }
+    lineEdit=lineOut=false;
+    await playLine(lineState(),true);
+    if(openDayKey===key&&(twice||had&&!r.data.length)) setLineMsg('그사이 편지가 열려서 방금 쓴 글은 못 넣었어요');
+  }catch(err){
+    console.error('line:',err);
+    setLineMsg('편지를 넣지 못했어요. 잠시 뒤 다시 해 주세요');
+  }finally{
+    lineBusy=false;
+    go=document.querySelector('#line-env .ln-go');if(go) go.disabled=false;
+  }
+}
+// --- 봉투 장면 ---
+function lineAnim(el,frames,ms,opts){return el.animate(frames,Object.assign({duration:ms,fill:'both',easing:'ease'},opts));}
+function lineDone(a){return a.finished.catch(function(){});}   // 중간에 다시 그려서 취소돼도 조용히
+var LN_FLAP_UP=[{transform:'rotateX(0)',zIndex:4},{zIndex:4,offset:.5},{zIndex:1,offset:.501},{transform:'rotateX(180deg)',zIndex:1}];
+// 편지지가 봉투 안에 다 들어간 자리. 봉투 밑으로 삐져나오는 만큼은 잘라 냄
+function lineInside(letter){
+  var d=letter.offsetHeight-LN_TUCK+4;
+  return {transform:'translateY('+d+'px)',clipPath:'inset(-16px -16px '+Math.max(0,d-(LN_BODY-LN_TUCK-4))+'px)'};
+}
+var LN_OUTSIDE={transform:'none',clipPath:'inset(-16px -16px 0px)'};
+async function lineTuck(id){
+  var box=document.getElementById('line-env'),letter=box.querySelector('.ln-let');
+  if(!letter||!canAnimate()) return;
+  lineAnim(box,[{height:box.offsetHeight+'px'},{height:LN_BODY+'px'}],460,{easing:'ease-in'});
+  await lineDone(lineAnim(letter,[LN_OUTSIDE,lineInside(letter)],460,{easing:'ease-in'}));
+  if(id===lineRun) await lineDone(lineAnim(box.querySelector('.ln-flap'),LN_FLAP_UP,340,{direction:'reverse',easing:'ease-in-out'}));
+}
+function lineRise(){
+  if(!canAnimate()) return;
+  var box=document.getElementById('line-env'),letter=box.querySelector('.ln-let'),o={delay:220,fill:'backwards',easing:'cubic-bezier(.3,.1,.25,1)'};
+  lineAnim(box.querySelector('.ln-flap'),LN_FLAP_UP,420,{fill:'backwards',easing:'ease-in-out'});
+  lineAnim(box,[{height:LN_BODY+'px'},{height:box.offsetHeight+'px'}],620,o);
+  lineAnim(letter,[lineInside(letter),LN_OUTSIDE],620,o);
+}
+// 편지를 넣고(put) 봉한 다음, 열 수 있으면 흔들리다 열림
+async function playLine(o,put){
+  var id=++lineRun,box=document.getElementById('line-env');
+  lineSig=o.sig;
+  if(o.yours) lineSeen(o.key,true);
+  if(!canAnimate()){drawLine(o,o.view);return;}
+  if(put){await lineTuck(id);if(id!==lineRun) return;}
+  drawLine(o,'shut');
+  if(put) await lineDone(lineAnim(box.querySelector('.ln-seal'),[{transform:'scale(2.1) rotate(-24deg)',opacity:0},{transform:'scale(.9) rotate(-7deg)',opacity:1,offset:.7},{transform:'rotate(-7deg)',opacity:1}],360));
+  if(o.view!=='open'||id!==lineRun) return;
+  await new Promise(function(ok){setTimeout(ok,put?260:500);});
+  if(id!==lineRun) return;
+  await lineDone(lineAnim(box,[0,-2.4,2.4,-1.6,1.4,0].map(function(d){return {transform:'rotate('+(d+.7)+'deg)'};}),420));
+  if(id!==lineRun) return;
+  drawLine(o,'open');lineRise();
+}
+async function peekLine(){
+  lineOut=!lineOut;
+  var id=++lineRun,o=lineState();
+  lineSig=o.sig;
+  if(lineOut){drawLine(o,'mine');lineRise();}
+  else{await lineTuck(id);if(id!==lineRun) return;drawLine(o,'shut');}
+  var b=document.querySelector('#line-env .ln-peek');if(b) b.focus({preventScroll:true});
+}
+// 약속 쪽지가 날짜 창 옆에 못 서는 폭(480+22+230)이면 봉투를 날짜 바로 밑으로
+new ResizeObserver(function(es){
+  var w=es[0].contentRect.width,box=document.getElementById('line-env'),sub=document.getElementById('day-sub'),side=document.getElementById('day-side');
+  if(!w) return;
+  if(w<732){if(box.previousElementSibling!==sub) sub.after(box);}
+  else if(box.parentNode!==side) side.appendChild(box);
+}).observe(document.getElementById('day-pair'));
 function setDayMsg(text,ok){var el=document.getElementById('day-msg');el.textContent=text||'';el.className='day-msg'+(ok?' ok':'');}
 function renderDaySheet(){
   if(!openDayKey) return;
@@ -1675,9 +1925,10 @@ function renderDaySheet(){
   add.hidden=!(me&&couple)||locked;
   renderMood();
   renderPlans();
+  renderLine();
 }
-// 두 쪽지 바깥(어두운 막이나 두 쪽지 사이 빈 곳)을 누르면 닫힘
-document.getElementById('day-sheet').addEventListener('click',function(e){if(e.target===this||e.target.id==='day-pair') closeDay();});
+// 쪽지 바깥(어두운 막이나 쪽지 사이 빈 곳)을 누르면 닫힘
+document.getElementById('day-sheet').addEventListener('click',function(e){if(e.target===this||e.target.id==='day-pair'||e.target.id==='day-side') closeDay();});
 
 // --- 그날의 기분: 모양(하트·별·세모·동그라미·달·구름·꽃·번개) + 색(빨주노초파). entries.mood 에 'heart:red' 처럼 저장, 한 사람당 하루 하나 ---
 var MOOD_SHAPES={
@@ -1757,7 +2008,7 @@ function saveMood(shape,color){
   var key=openDayKey,mood=shape?shape+':'+(color||''):null;
   var day=monthMoods[key]=monthMoods[key]||{},prev=day[me.id];
   day[me.id]={id:prev&&prev.id,shape:shape,color:shape?color:null};
-  renderMood();renderMonthPhotos();
+  renderMood();renderLine();renderMonthPhotos();   // 봉투 스티커가 그날 기분이라 같이 바뀜
   moodQueue=moodQueue.then(async function(){
     var cur=moodOf(key,me.id),id=cur&&cur.id;
     if(!id&&!mood) return;

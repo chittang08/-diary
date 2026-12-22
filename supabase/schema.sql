@@ -129,6 +129,18 @@ create table public.plans (
   created_at  timestamptz not null default now()
 );
 create index plans_couple_date_idx on public.plans (couple_id, plan_date);
+
+-- 하루 한 줄: 둘 다 써야 서로의 글이 보임. 고치기는 열리기 전까지만, 지우기는 없음 (탈퇴하면 같이 지워짐)
+create table public.day_lines (
+  couple_id   uuid not null references public.couples(id) on delete cascade,
+  author_id   uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  line_date   date not null,
+  body        text not null check (char_length(body) <= 40 and btrim(body) <> ''),
+  created_at  timestamptz not null default now(),
+  primary key (couple_id, line_date, author_id)
+);
+create index day_lines_author_idx on public.day_lines (author_id);
+
 create index notebooks_couple_idx on public.notebooks (couple_id);
 create index memories_notebook_idx on public.memories (notebook_id, created_at);
 create index messages_couple_time_idx on public.messages (couple_id, created_at desc);
@@ -179,6 +191,30 @@ create or replace function public.kst_today()
 returns date
 language sql stable set search_path = public
 as $$ select (now() at time zone 'Asia/Seoul')::date $$;
+
+-- 하루 한 줄: 그날 내가 썼나 / 짝꿍이 썼나 (글 내용은 안 알려 줌). 규칙 안에서 같은 표를 다시 보면 무한 반복이라 함수로 뺌
+create or replace function public.my_line_on(d date)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from day_lines where couple_id = my_couple_id() and line_date = d and author_id = auth.uid())
+$$;
+create or replace function public.partner_line_on(d date)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from day_lines where couple_id = my_couple_id() and line_date = d and author_id <> auth.uid())
+$$;
+-- 짝꿍은 썼는데 나는 아직인 날짜들 (달력의 편지 그림)
+create or replace function public.sealed_line_dates(p_from date, p_to date)
+returns setof date
+language sql stable security definer set search_path = public
+as $$
+  select l.line_date from day_lines l
+  where l.couple_id = my_couple_id() and l.author_id <> auth.uid() and l.line_date between p_from and p_to
+    and not exists (select 1 from day_lines m
+                    where m.couple_id = l.couple_id and m.line_date = l.line_date and m.author_id = auth.uid())
+$$;
 
 -- 가입하면 profiles 자동 생성 (닉네임은 20자까지, 없으면 이메일 앞부분)
 create or replace function public.handle_new_user()
@@ -422,6 +458,9 @@ revoke delete on public.notebooks from authenticated;
 revoke all on public.plans from anon;
 revoke truncate, trigger, references, update on public.plans from authenticated;   -- 약속은 고치기 없음 (지우고 다시 적기)
 grant update (p256dh, auth)                on public.push_subscriptions to authenticated;
+revoke all on public.day_lines from anon, authenticated;
+grant select on public.day_lines to authenticated;
+grant insert (couple_id, line_date, body), update (body) on public.day_lines to authenticated;   -- 쓴 사람·시간은 서버가 채움, 날짜는 못 바꿈
 
 -- 메시지는 읽기와 보내기만. 보낼 때는 커플·내용만 정할 수 있어서 보낸 사람·시간은 서버가 채움 (위조 불가)
 revoke insert, update, delete on public.messages from authenticated;
@@ -444,6 +483,8 @@ grant  execute on function public.join_couple(text)        to authenticated;
 grant  execute on function public.my_couple_id()           to authenticated;   -- RLS 규칙 안에서 쓰임
 revoke execute on function public.kst_today()              from public, anon;
 grant  execute on function public.kst_today()              to authenticated;   -- RLS 규칙 안에서 쓰임
+revoke execute on function public.my_line_on(date), public.partner_line_on(date), public.sealed_line_dates(date, date) from public, anon;
+grant  execute on function public.my_line_on(date), public.partner_line_on(date), public.sealed_line_dates(date, date) to authenticated;
 -- 트리거·기본값 전용 함수는 직접 못 부르게
 revoke execute on function public.handle_new_user()        from public, anon, authenticated;
 revoke execute on function public.touch_updated_at()       from public, anon, authenticated;
@@ -465,6 +506,7 @@ alter table public.notebooks            enable row level security;
 alter table public.memories             enable row level security;
 alter table public.messages             enable row level security;
 alter table public.plans                enable row level security;
+alter table public.day_lines            enable row level security;
 alter table public.couple_join_attempts enable row level security;   -- 규칙 없음 = 함수 말고는 아무도 못 봄
 alter table public.push_keys            enable row level security;   -- 규칙 없음 = 서버 함수 말고는 아무도 못 봄
 alter table public.anniversary_pushes   enable row level security;   -- 마찬가지
@@ -511,6 +553,21 @@ create policy "plans: 내가 적기" on public.plans
   with check (couple_id = public.my_couple_id() and author_id = auth.uid());
 create policy "plans: 커플이 지우기" on public.plans
   for delete to authenticated using (couple_id = public.my_couple_id());
+
+-- day_lines(하루 한 줄): 짝꿍 글은 나도 쓴 날만 보임
+create policy "day_lines: 내 글, 나도 쓴 날은 짝꿍 글도" on public.day_lines
+  for select to authenticated
+  using (couple_id = public.my_couple_id() and (author_id = auth.uid() or public.my_line_on(line_date)));
+-- 새로 쓰는 건 한국 시간 어제부터 (해외 시차로 하루 앞까지). 짝꿍이 먼저 쓴 날에는 언제든 답할 수 있음
+create policy "day_lines: 내가 쓰기" on public.day_lines
+  for insert to authenticated
+  with check (couple_id = public.my_couple_id() and author_id = auth.uid()
+              and line_date <= public.kst_today() + 1
+              and (line_date >= public.kst_today() - 1 or public.partner_line_on(line_date)));
+create policy "day_lines: 열리기 전 내 글 고치기" on public.day_lines
+  for update to authenticated
+  using (author_id = auth.uid() and couple_id = public.my_couple_id() and not public.partner_line_on(line_date))
+  with check (author_id = auth.uid() and couple_id = public.my_couple_id());
 
 -- albums: 둘이 같이 쓰는 사진첩이라 둘 다 만들고 고치고 지움
 create policy "albums: 커플이 보기" on public.albums
