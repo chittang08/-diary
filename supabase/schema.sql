@@ -81,11 +81,12 @@ create table public.photos (
   storage_path  text not null unique check (char_length(storage_path) <= 300),   -- '{couple_id}/{파일이름}'
   caption       text check (caption is null or char_length(caption) <= 200),
   taken_on      date not null default current_date,
-  -- 앨범에 붙인 사진이면: 어느 앨범에, 어디에(페이지 너비 기준 비율), 몇 도 기울여서
+  -- 앨범에 붙인 사진이면: 어느 앨범에, 어디에(페이지 너비 기준 비율), 몇 도 기울여서, 기본 크기의 몇 배로
   album_id      uuid references public.albums(id),   -- 사진이 든 앨범은 못 지움 (커플을 통째로 지울 때는 사진도 같이 지워져서 괜찮음)
   pos_x         real check (pos_x is null or (pos_x >= 0 and pos_x <= 1)),
   pos_y         real check (pos_y is null or (pos_y >= 0 and pos_y <= 20)),
   rot           real not null default 0 check (rot between -45 and 45),
+  size          real not null default 1 check (size between 0.6 and 3),
   created_at    timestamptz not null default now()
 );
 create index photos_couple_date_idx on public.photos (couple_id, taken_on desc);
@@ -450,7 +451,7 @@ revoke update on public.couples, public.profiles, public.entries, public.photos,
 grant update (started_on)                  on public.couples            to authenticated;
 grant update (nickname, hand_font)         on public.profiles           to authenticated;
 grant update (content, mood)               on public.entries            to authenticated;
-grant update (caption, entry_id, pos_x, pos_y, rot) on public.photos to authenticated;   -- taken_on 은 못 바꿈 (오늘로 올린 뒤 지난 빈 날로 옮겨 잠금을 피하지 못하게)
+grant update (caption, entry_id, pos_x, pos_y, rot, size) on public.photos to authenticated;   -- taken_on 은 못 바꿈 (오늘로 올린 뒤 지난 빈 날로 옮겨 잠금을 피하지 못하게)
 grant update (title, cover, sort)          on public.albums             to authenticated;
 revoke all on public.notebooks, public.memories from anon;
 revoke truncate, trigger, references, update on public.notebooks, public.memories from authenticated;   -- 추억 노트·추억은 아직 고치기 없음

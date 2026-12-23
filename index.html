@@ -616,9 +616,15 @@ body.cover-on{overflow:hidden;}
 .fc-t{font-size:27px;line-height:24px;height:24px;font-weight:700;}
 .fc-b{font-size:20px;line-height:29px;margin-top:5px;min-height:87px;white-space:pre-wrap;word-break:keep-all;}
 .album-canvas{position:relative;min-height:420px;border-radius:6px;}
-.pola-item{position:absolute;padding:7% 7% 0;background:#FFFEFB;border-radius:1px;transform-origin:50% 40%;user-select:none;-webkit-user-select:none;touch-action:none;cursor:zoom-in;
+.pola-item{position:absolute;width:var(--w);padding:calc(var(--w)*.07) calc(var(--w)*.07) 0;background:#FFFEFB;border-radius:1px;transform-origin:50% 40%;user-select:none;-webkit-user-select:none;cursor:zoom-in;
   box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 18px -10px rgba(70,52,36,.7),0 0 0 1px rgba(94,74,54,.1);}
-.pola-item.mine{cursor:grab;}
+.pola-item.mine{cursor:grab;touch-action:none;}
+.pola-item:focus{outline:none;}
+.pola-item:focus-visible{outline:2px dashed rgba(191,110,126,.7);outline-offset:5px;}
+/* 크기를 잡는 네 모서리: 안 보이고 마우스 모양만 바뀜 (손가락은 두 개로 벌리니까 필요 없음) */
+.grip{position:absolute;width:34px;height:34px;cursor:nwse-resize;}
+.grip.g1,.grip.g2{cursor:nesw-resize;}
+.grip.g0,.grip.g1{top:-20px;}.grip.g2,.grip.g3{bottom:-20px;}.grip.g0,.grip.g2{left:-20px;}.grip.g1,.grip.g3{right:-20px;}
 .pola-item.dragging{cursor:grabbing;z-index:5;box-shadow:0 18px 30px -14px rgba(70,52,36,.8),0 0 0 1px rgba(94,74,54,.14);}
 .pola-item.placing{z-index:6;outline:2px dashed rgba(191,110,126,.7);outline-offset:5px;}
 .pola-item.flying{opacity:0;pointer-events:none;}
@@ -636,10 +642,13 @@ body.cover-on{overflow:hidden;}
   background:var(--grain-paper),linear-gradient(180deg,#FFFCF4,#FBF4E4);box-shadow:0 0 0 1px rgba(94,74,54,.14),0 20px 40px -18px rgba(40,25,15,.6);
   display:flex;flex-direction:column;gap:8px;}
 .place-row{display:flex;align-items:center;gap:10px;}
-.place-row label{display:flex;align-items:center;gap:8px;flex:1;font-family:var(--hand);font-size:14px;color:var(--ink2);}
-.place-row input[type=range]{flex:1;accent-color:var(--rose);}
-.place-row input[type=text]{flex:1;font-size:14px;padding:8px 10px;}
-.place-hint{font-family:var(--hand);font-size:12.5px;color:var(--ink3);white-space:nowrap;}
+.place-row input[type=text]{flex:1;min-width:0;padding:8px 10px;border:none;border-bottom:1.4px dashed rgba(70,55,42,.3);background:transparent;color:var(--ink);font-family:var(--hand);font-size:16px;outline:none;}
+.place-row input[type=text]:focus{border-bottom-color:var(--rose);}
+.place-hint{font-family:var(--hand);font-size:14.5px;line-height:1.5;color:var(--ink2);text-align:center;word-break:keep-all;}
+.place-hint b{color:var(--rose-deep);}
+.place-hint i{font-style:normal;white-space:nowrap;}
+.place-hint.touch{display:none;}
+@media(hover:none){.place-hint.mouse{display:none;}.place-hint.touch{display:block;}}
 .place-actions{justify-content:flex-end;}
 .place-actions .gate-btn{width:auto;margin:0;padding:8px 16px;font-size:16px;}
 .gate-btn.danger{color:var(--red);border-color:rgba(190,78,67,.5);margin-right:auto;}
@@ -664,7 +673,6 @@ body.cover-on{overflow:hidden;}
   .album-open .album-title{flex:1 1 100%;order:3;white-space:normal;margin-top:2px;}
   .shelf{grid-template-columns:repeat(3,1fr);gap:14px 10px;}
   .pola-cap{font-size:11.5px;}
-  .place-hint{display:none;}
 }
 /* ===== 추억 (노트 표지들 · 노트 안 폴라로이드 · 쓰기 창 · 보기 화면) ===== */
 .note-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:24px 18px;padding:8px 6px 6px 16px;}
@@ -1321,10 +1329,11 @@ else if(new URLSearchParams(location.search).has('shell')){
   <div class="film-head" id="film-head"></div>
   <div class="film-strip" id="film-strip"></div>
 </div>
-<!-- 앨범에 사진 붙일 때: 자리·기울기·한 문장 -->
+<!-- 앨범에 사진 붙일 때: 한 문장 (자리·크기·기울기는 사진을 직접 만져서) -->
 <div id="place-bar" class="place-bar" hidden>
-  <div class="place-row"><input id="place-caption" type="text" maxlength="60" placeholder="한 문장 남기기 (선택)" autocomplete="off"></div>
-  <div class="place-row"><label>기울기 <input id="place-rot" type="range" min="-25" max="25" step="1" value="0"></label><span class="place-hint">사진을 끌어서 자리를 잡아요</span></div>
+  <div class="place-hint mouse"><i>끌면 <b>이동</b></i> · <i>모서리를 끌면 <b>크기</b></i> · <i>오른쪽 버튼으로 끌면 <b>기울기</b></i></div>
+  <div class="place-hint touch"><i>한 손가락은 <b>이동</b></i> · <i>두 손가락은 <b>크기와 기울기</b></i></div>
+  <div class="place-row"><input id="place-caption" type="text" maxlength="60" placeholder="한 문장 남기기 (선택)" aria-label="한 문장" autocomplete="off"></div>
   <div class="place-row place-actions">
     <button type="button" class="gate-btn ghost danger" id="place-del" hidden>지우기</button>
     <button type="button" class="gate-btn ghost" id="place-cancel">취소</button>
@@ -2148,12 +2157,12 @@ document.getElementById('photo-view').addEventListener('click',closePhotoView);
 buildCalendar(new Date().getFullYear(),new Date().getMonth());
 
 // ===== 사진첩 (앨범) =====
-// albums 표 = 책장의 작은 책. 앨범 사진은 photos 표에 album_id + 위치(pos_x, pos_y: 페이지 너비 기준 비율) + 기울기(rot)로 저장.
+// albums 표 = 책장의 작은 책. 앨범 사진은 photos 표에 album_id + 위치(pos_x, pos_y: 페이지 너비 기준 비율) + 기울기(rot) + 크기(size: 기본 폭의 몇 배)로 저장.
 var ALBUM_COVERS={rose:['로즈','#E0697F'],cherry:['체리','#D94452'],coral:['코랄','#F4845F'],butter:['버터','#F2C14E'],sage:['세이지','#7BBF8E'],mint:['민트','#5FC7B0'],
   sky:['하늘','#5BAEE8'],navy:['네이비','#4A6FB5'],lilac:['라일락','#B08BE3'],pink:['핑크','#F48FB1'],cocoa:['코코아','#9C7254'],plum:['자두','#9A4F7C']};
 function coverColor(k){return (ALBUM_COVERS[k]||ALBUM_COVERS.rose)[1];}
 var albums=[],albumCounts={},openAlbum=null,albumPhotos=[];
-var placing=null;      // 지금 배치 중인 사진 {mode:'new'|'edit', el, x, y, rot, caption, img?, photo?}
+var placing=null;      // 지금 배치 중인 사진 {mode:'new'|'edit', el, caption, img?, photo?}. 자리·크기·기울기는 el.pos
 var albumQueue=[];     // 여러 장을 골랐을 때 한 장씩 차례로 배치
 
 async function loadAlbums(){
@@ -2223,7 +2232,7 @@ async function loadAlbumPhotos(){
   var prev=albumPhotos;
   albumPhotos=[];
   if(!sb||!couple||!openAlbum) return;
-  var r=await sb.from('photos').select('id,storage_path,uploader_id,caption,pos_x,pos_y,rot,created_at').eq('album_id',openAlbum.id).order('created_at');
+  var r=await sb.from('photos').select('id,storage_path,uploader_id,caption,pos_x,pos_y,rot,size,created_at').eq('album_id',openAlbum.id).order('created_at');
   if(r.error) throw r.error;
   await signPaths(r.data.map(function(p){return p.storage_path;}));
   r.data.forEach(function(p){p.url=(photoUrlCache[p.storage_path]||{}).url;});
@@ -2257,9 +2266,19 @@ function animateAlbumIn(){
   });
 }
 function polaWidth(W){return Math.max(104,Math.min(180,W*0.3));}
+// 크기는 기본 폭의 0.6~3배, 종이 폭의 90%까지 (폰에서 양옆에 화면을 넘길 자리를 남김)
+function clampSize(z,W){return Math.max(.6,Math.min(3,W*.9/polaWidth(W),z));}
+// el.pos={x,y,rot,size} 대로 그림. 좁은 화면에서 종이 밖으로 나가면 보이는 것만 당기고 저장값은 그대로 둠
+function drawPola(el){
+  var W=document.getElementById('album-canvas').clientWidth||1,s=el.pos,w=polaWidth(W)*clampSize(s.size,W);
+  el.style.setProperty('--w',w+'px');
+  el.style.left=Math.max(0,Math.min(W-w,s.x*W))+'px';el.style.top=(s.y*W)+'px';el.style.transform='rotate('+s.rot+'deg)';
+}
+function posOf(el){var s=el.pos;return {pos_x:s.x,pos_y:s.y,rot:Math.round(s.rot*10)/10,size:Math.round(s.size*1000)/1000};}
 function defaultPos(i,W,pw){var cols=Math.max(1,Math.floor((W-20)/(pw+14)));return {x:(10+(i%cols)*(pw+14))/W,y:(10+Math.floor(i/cols)*(pw*1.34))/W};}
 function tapeIndex(id){var h=0;id=id||'';for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))|0;return Math.abs(h)%3;}
 function renderAlbum(){
+  if(hand){hand.again=true;return;}   // 만지는 중이면 손을 뗀 뒤에 다시 그림
   var canvas=document.getElementById('album-canvas');
   canvas.querySelectorAll('.pola-item').forEach(function(e){if(!(placing&&placing.el===e)) e.remove();});   // 배치 중인 것만 남김
   var W=canvas.clientWidth||1,pw=polaWidth(W);
@@ -2273,17 +2292,18 @@ function renderAlbum(){
   flyNext=null;
   growCanvas();
 }
+var POLA_HTML='<div class="pola-img"><img alt=""></div><div class="pola-cap"></div>';
 function makePola(p,W,pw,i){
-  var el=document.createElement('div');
-  var d=defaultPos(i,W,pw);
-  var x=p.pos_x==null?d.x:p.pos_x,y=p.pos_y==null?d.y:p.pos_y;
-  el.className='pola-item tape-'+(tapeIndex(p.id)+1)+((me&&p.uploader_id===me.id)?' mine':'');
-  el.style.width=pw+'px';el.style.left=(x*W)+'px';el.style.top=(y*W)+'px';el.style.transform='rotate('+(p.rot||0)+'deg)';
-  el.innerHTML='<div class="pola-img"><img alt=""></div><div class="pola-cap"></div>';
+  var el=document.createElement('div'),d=defaultPos(i,W,pw),mine=!!me&&p.uploader_id===me.id;
+  el.photo=p;el.pos={x:p.pos_x==null?d.x:p.pos_x,y:p.pos_y==null?d.y:p.pos_y,rot:p.rot||0,size:p.size||1};
+  el.className='pola-item tape-'+(tapeIndex(p.id)+1)+(mine?' mine':'');
+  el.innerHTML=POLA_HTML;
   if(p.url) el.querySelector('img').src=p.url;
   el.querySelector('.pola-cap').textContent=p.caption||'';
   el.title=nickOf(p.uploader_id);
-  attachDrag(el,p);
+  if(mine) handsOn(el,p.caption);
+  else el.addEventListener('click',function(){if(!placing) openPhotoView(p);});
+  drawPola(el);
   return el;
 }
 function growCanvas(){
@@ -2291,49 +2311,125 @@ function growCanvas(){
   canvas.querySelectorAll('.pola-item').forEach(function(e){maxB=Math.max(maxB,parseFloat(e.style.top)+e.offsetHeight+24);});
   canvas.style.minHeight=Math.max(420,maxB)+'px';
 }
-window.addEventListener('resize',function(){if(openAlbum&&!document.getElementById('album-view').hidden&&!placing) renderAlbum();});
+window.addEventListener('resize',function(){
+  if(!openAlbum||document.getElementById('album-view').hidden) return;
+  document.querySelectorAll('#album-canvas .pola-item').forEach(drawPola);
+  growCanvas();
+});
 
-// --- 끌어서 옮기기 ---
-function attachDrag(el,p){
-  var start=null,moved=false;
-  el.addEventListener('pointerdown',function(e){
-    if(e.button!==undefined&&e.button!==0) return;
-    var canMove=(placing&&placing.el===el)||(!!p&&me&&p.uploader_id===me.id&&!placing);
-    start={x:e.clientX,y:e.clientY,left:parseFloat(el.style.left)||0,top:parseFloat(el.style.top)||0,canMove:canMove};moved=false;
-    if(canMove){try{el.setPointerCapture(e.pointerId);}catch(x){}el.classList.add('dragging');}
+// --- 손으로 만지기: 이동 · 크기 · 기울기 ---
+// 마우스: 끌면 이동, 모서리를 끌면 크기, 오른쪽 버튼으로 끌면 기울기. 손가락: 하나는 이동, 둘은 크기와 기울기.
+var hand=null;   // 지금 사진을 잡은 손 {el, pts, mode, moved, c, size, rot, from, two, again}
+function straight(r){return Math.abs(r)<2?0:r;}   // 거의 똑바르면 딱 맞춤
+// 사진이 도는 중심 (.pola-item 의 transform-origin 50% 40%). 이 점을 붙잡고 키워야 손끝을 따라옴
+function polaCenter(el){return {x:parseFloat(el.style.left)+el.offsetWidth/2,y:parseFloat(el.style.top)+el.offsetHeight*.4};}
+function movePola(el,c,size,rot){
+  var W=document.getElementById('album-canvas').clientWidth,s=el.pos,w;
+  s.size=clampSize(size,W);s.rot=Math.max(-45,Math.min(45,rot));
+  w=polaWidth(W)*s.size;el.style.setProperty('--w',w+'px');   // 높이는 폭이 바뀐 뒤에 재야 함
+  s.x=Math.max(0,Math.min(1-w/W,(c.x-w/2)/W));s.y=Math.max(0,Math.min(20,(c.y-el.offsetHeight*.4)/W));
+  drawPola(el);
+}
+// 내 사진을 만지면 바로 저장. 실패하면 알려 주고 원래대로
+async function saveMine(p,v){
+  var old={pos_x:p.pos_x,pos_y:p.pos_y,rot:p.rot,size:p.size};
+  Object.assign(p,v);
+  var r=await sb.from('photos').update(v).eq('id',p.id);
+  if(!r.error) return;
+  console.error('pos:',r.error);
+  Object.assign(p,old);renderAlbum();
+  showNotice('저장하지 못했어요','인터넷 연결을 확인하고 다시 해주세요.');
+}
+function handsOn(el,caption){
+  var step={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  function mineNow(){return !placing||placing.el===el;}
+  for(var i=0;i<4;i++){var g=document.createElement('span');g.className='grip g'+i;el.appendChild(g);}
+  el.tabIndex=0;el.setAttribute('role','button');
+  el.setAttribute('aria-label','내 사진'+(caption?' '+caption:'')+'. 방향키로 이동, Shift와 방향키로 크기와 기울기');
+  el.addEventListener('keydown',function(e){
+    var d=step[e.key],s=el.pos,c;
+    if(!mineNow()) return;
+    if(e.key==='Enter'&&!placing){startEdit(el.photo,el);return;}
+    if(!d) return;
+    e.preventDefault();e.stopPropagation();   // 책장이 넘어가지 않게
+    c=polaCenter(el);
+    if(e.shiftKey) movePola(el,c,s.size-d[1]*.05,d[0]?straight(s.rot+d[0]*2):s.rot);
+    else movePola(el,{x:c.x+d[0]*6,y:c.y+d[1]*6},s.size,s.rot);
   });
-  el.addEventListener('pointermove',function(e){
-    if(!start||!start.canMove) return;
-    var dx=e.clientX-start.x,dy=e.clientY-start.y;
-    if(Math.abs(dx)+Math.abs(dy)>4) moved=true;
-    if(!moved) return;
-    var W=document.getElementById('album-canvas').clientWidth,pw=el.offsetWidth;
-    el.style.left=Math.max(0,Math.min(W-pw,start.left+dx))+'px';
-    el.style.top=Math.max(0,start.top+dy)+'px';
-    e.preventDefault();
+  el.addEventListener('keyup',function(e){
+    if(!step[e.key]||!mineNow()) return;
+    growCanvas();
+    if(!placing) saveMine(el.photo,posOf(el));
   });
-  el.addEventListener('pointerup',async function(e){
-    if(!start) return;
-    var s=start;start=null;el.classList.remove('dragging');
-    if(s.canMove){try{el.releasePointerCapture(e.pointerId);}catch(x){}}
-    if(moved){
-      if(placing&&placing.el===el){placing.x=parseFloat(el.style.left);placing.y=parseFloat(el.style.top);}
-      else if(p) await savePos(p,el);   // 내 사진을 그냥 끌어 옮기면 바로 저장
-      growCanvas();
-      return;
+}
+(function(){
+  var cv=document.getElementById('album-canvas'),noMenu=false;
+  function at(e){var b=cv.getBoundingClientRect();return {x:e.clientX-b.left,y:e.clientY-b.top};}
+  function angle(a,b){return Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;}
+  function turn(d){return ((d+540)%360)-180;}   // -180~180
+  function dist(a,b){return Math.hypot(b.x-a.x,b.y-a.y);}
+  function two(){var a=Array.from(hand.pts.values());return {x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:dist(a[0],a[1])||1,a:angle(a[0],a[1])};}
+  function take(mode){   // 지금 모습에서 새로 시작 (손가락이 늘거나 줄어도 사진이 안 튐)
+    hand.mode=mode;hand.c=polaCenter(hand.el);hand.size=clampSize(hand.el.pos.size,cv.clientWidth);hand.rot=hand.el.pos.rot;
+    hand.from=hand.pts.values().next().value;
+    if(mode==='two') hand.two=two();
+    hand.el.classList.toggle('dragging',mode!=='wait');
+  }
+  cv.addEventListener('pointerdown',function(e){
+    var touch=e.pointerType==='touch',hit=e.target.closest('.pola-item.mine');
+    noMenu=false;
+    if(hand){if(!touch||hand.pts.size>1) return;}
+    else {
+      var el=placing?placing.el:hit;
+      if(!el||(!touch&&(hit!==el||(e.button!==0&&e.button!==2)))) return;
+      hand={el:el,pts:new Map(),moved:false};
     }
-    if(placing) return;
-    if(p&&me&&p.uploader_id===me.id) startEdit(p,el); else if(p) openPhotoView(p);
+    hand.pts.set(e.pointerId,at(e));
+    try{cv.setPointerCapture(e.pointerId);}catch(x){}
+    if(hand.pts.size===2){hand.moved=true;take('two');}
+    else if(hit!==hand.el) take('wait');   // 사진이 작으면 두 번째 손가락이 밖에 먼저 닿기도 함
+    else if(e.button===2){noMenu=true;take('rot');}
+    else take(!touch&&e.target.classList.contains('grip')?'size':'move');
+    if(!touch) cv.style.cursor=hand.mode==='size'?getComputedStyle(e.target).cursor:'grabbing';
   });
-  el.addEventListener('pointercancel',function(){start=null;el.classList.remove('dragging');});
-}
-async function savePos(p,el){
-  var W=document.getElementById('album-canvas').clientWidth;
-  var x=parseFloat(el.style.left)/W,y=parseFloat(el.style.top)/W;
-  var r=await sb.from('photos').update({pos_x:x,pos_y:y}).eq('id',p.id);
-  if(r.error){console.error('pos:',r.error);return;}
-  p.pos_x=x;p.pos_y=y;
-}
+  cv.addEventListener('pointermove',function(e){
+    if(!hand||!hand.pts.has(e.pointerId)) return;
+    var p=at(e),h=hand,c=h.c,f=h.from;
+    h.pts.set(e.pointerId,p);
+    if(h.mode==='wait') return;
+    if(!h.moved&&dist(f,p)<4) return;
+    h.moved=true;
+    if(h.mode==='move') movePola(h.el,{x:c.x+p.x-f.x,y:c.y+p.y-f.y},h.size,h.rot);
+    else if(h.mode==='size') movePola(h.el,c,h.size*dist(c,p)/Math.max(8,dist(c,f)),h.rot);
+    else if(h.mode==='rot'){if(dist(c,p)>8) movePola(h.el,c,h.size,straight(h.rot+turn(angle(c,p)-angle(c,f))));}
+    else {   // 두 손가락 가운데를 기준으로 키우고 돌림
+      var t=two(),z=clampSize(h.size*t.d/h.two.d,cv.clientWidth),k=z/h.size,r=turn(t.a-h.two.a),q=r*Math.PI/180,x=c.x-h.two.x,y=c.y-h.two.y;
+      movePola(h.el,{x:t.x+k*(x*Math.cos(q)-y*Math.sin(q)),y:t.y+k*(x*Math.sin(q)+y*Math.cos(q))},z,straight(h.rot+r));
+    }
+  });
+  function release(e){
+    if(!hand||!hand.pts.delete(e.pointerId)) return;
+    if(hand.pts.size){take('move');return;}
+    var h=hand,p=h.el.photo&&albumPhotos.filter(function(q){return q.id===h.el.photo.id;})[0];
+    hand=null;cv.style.cursor='';h.el.classList.remove('dragging');
+    if(p&&!placing){
+      if(h.moved) saveMine(p,posOf(h.el));
+      else if(h.mode==='move'&&e.type==='pointerup') startEdit(p,h.el);
+    }
+    if(!placing) h.el.blur();   // 손으로 옮긴 뒤 방향키로 책장을 넘길 때 사진이 밀리지 않게
+    if(h.again){renderAlbum();animateAlbumIn();}
+    growCanvas();
+  }
+  cv.addEventListener('pointerup',release);
+  cv.addEventListener('pointercancel',release);
+  // 두 손가락이 사진을 잡고 있으면 화면이 확대되거나 밀리지 않게
+  cv.addEventListener('touchmove',function(e){if(hand&&e.touches.length>1&&e.cancelable) e.preventDefault();},{passive:false});
+  // 오른쪽 버튼을 사진 밖에서 떼도 메뉴가 안 뜨게
+  window.addEventListener('contextmenu',function(e){
+    if(noMenu||(e.target.closest&&e.target.closest('.pola-item.mine'))) e.preventDefault();
+    noMenu=false;
+  });
+})();
 
 // --- 붙이기 · 고치기 (배치 막대) ---
 function showPlaceBar(){
@@ -2342,7 +2438,6 @@ function showPlaceBar(){
   document.getElementById('place-ok').textContent=placing.mode==='new'?'붙이기':'완료';
   document.getElementById('place-del').hidden=placing.mode!=='edit';
   document.getElementById('place-caption').value=placing.caption||'';
-  document.getElementById('place-rot').value=placing.rot||0;
   document.getElementById('album-empty').hidden=true;
 }
 function hidePlaceBar(){document.getElementById('place-bar').hidden=true;}
@@ -2350,22 +2445,22 @@ async function startPlacingFile(file){
   if(!openAlbum||placing) return;
   var img=await prepImage(file);
   if(!img){alert('10MB 이하 사진 파일만 붙일 수 있어요.');nextInQueue();return;}
-  var canvas=document.getElementById('album-canvas'),W=canvas.clientWidth,pw=polaWidth(W);
+  var canvas=document.getElementById('album-canvas'),W=canvas.clientWidth;
   var el=document.createElement('div');
   el.className='pola-item placing mine tape-'+(albumPhotos.length%3+1);
-  el.style.width=pw+'px';el.style.left=Math.max(0,(W-pw)/2)+'px';el.style.top='28px';
-  el.innerHTML='<div class="pola-img"><img alt=""></div><div class="pola-cap"></div>';
+  el.pos={x:(1-polaWidth(W)/W)/2,y:28/W,rot:0,size:1};
+  el.innerHTML=POLA_HTML;
   var url=URL.createObjectURL(img.blob);
   el.querySelector('img').src=url;
   canvas.appendChild(el);
-  placing={mode:'new',el:el,img:img,url:url,x:parseFloat(el.style.left),y:28,rot:0,caption:''};
-  attachDrag(el,null);
+  handsOn(el);drawPola(el);
+  placing={mode:'new',el:el,img:img,url:url,caption:''};
   showPlaceBar();
   growCanvas();
   el.scrollIntoView({block:'center',behavior:'smooth'});
 }
 function startEdit(p,el){
-  placing={mode:'edit',el:el,photo:p,x:parseFloat(el.style.left),y:parseFloat(el.style.top),rot:p.rot||0,caption:p.caption||''};
+  placing={mode:'edit',el:el,photo:p,caption:p.caption||''};
   el.classList.add('placing');
   showPlaceBar();
 }
@@ -2374,26 +2469,26 @@ function cancelPlacing(){
   var wasNew=placing.mode==='new';
   if(wasNew){placing.el.remove();URL.revokeObjectURL(placing.url);}
   else placing.el.classList.remove('placing');
-  placing=null;hidePlaceBar();renderAlbum();
+  placing=null;hand=null;hidePlaceBar();renderAlbum();
   if(wasNew) nextInQueue();
 }
 async function savePlacing(){
   if(!placing||!sb||!me||!couple||!openAlbum) return;
   var pl=placing,alb=openAlbum;   // 저장하는 동안 앨범이 닫히거나 바뀌어도 시작할 때 것으로 끝까지 진행
-  var W=document.getElementById('album-canvas').clientWidth;
-  var x=Math.max(0,Math.min(1,pl.x/W)),y=Math.max(0,pl.y/W),rot=Math.round(pl.rot);
+  var v=posOf(pl.el);
   var cap=(document.getElementById('place-caption').value||'').trim().slice(0,60);
+  v.caption=cap||null;
   var ok=document.getElementById('place-ok');ok.disabled=true;
   var wasNew=pl.mode==='new';
   try{
     if(wasNew){
       ok.textContent='붙이는 중…';
       var path=await uploadImage('album_',pl.img);
-      var ins=await sb.from('photos').insert({couple_id:couple.id,uploader_id:me.id,storage_path:path,album_id:alb.id,pos_x:x,pos_y:y,rot:rot,caption:cap||null});
+      var ins=await sb.from('photos').insert(Object.assign({couple_id:couple.id,uploader_id:me.id,storage_path:path,album_id:alb.id},v));
       if(ins.error){removeImages([path]);throw ins.error;}
       pl.el.remove();URL.revokeObjectURL(pl.url);
     } else {
-      var upd=await sb.from('photos').update({pos_x:x,pos_y:y,rot:rot,caption:cap||null}).eq('id',pl.photo.id);
+      var upd=await sb.from('photos').update(v).eq('id',pl.photo.id);
       if(upd.error) throw upd.error;
       pl.el.classList.remove('placing');
     }
@@ -2423,11 +2518,6 @@ document.getElementById('album-file').addEventListener('change',function(){
   if(!files.length||!openAlbum) return;
   albumQueue=albumQueue.concat(files);
   nextInQueue();
-});
-document.getElementById('place-rot').addEventListener('input',function(){
-  if(!placing) return;
-  placing.rot=+this.value;
-  placing.el.style.transform='rotate('+placing.rot+'deg)';
 });
 document.getElementById('place-caption').addEventListener('input',function(){
   if(!placing) return;
@@ -3895,7 +3985,7 @@ function canPullRefresh(){
 // 휴대폰·태블릿: 맨 위에서 아래로 끌어당겼다 놓기
 var pullStartY=null,pullDist=0;
 document.addEventListener('touchstart',function(e){
-  if(!canPullRefresh()||!atTop()||e.touches.length!==1||e.target.closest('.chat-list,.dday-scroll')){pullStartY=null;return;}   // 대화 목록·기념일 목록 안에서는 그 목록 스크롤
+  if(!canPullRefresh()||!atTop()||e.touches.length!==1||e.target.closest('.chat-list,.dday-scroll,.pola-item.mine')){pullStartY=null;return;}   // 대화 목록·기념일 목록 안에서는 그 목록 스크롤, 앨범의 내 사진은 끌어서 옮기기
   pullStartY=e.touches[0].clientY;pullDist=0;
 },{passive:true});
 document.addEventListener('touchmove',function(e){
