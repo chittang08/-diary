@@ -21,4 +21,4 @@
 - [x] 1. 서버: `photos.size real not null default 1 check (size between 0.6 and 3)`, `grant update (size)`. schema.sql 도 같이. 확인: 내 사진 바꾸기 됨 / 0.5·3.1·NaN·짝꿍 사진은 막힘.
 - [x] 2. 화면: `drawPola`, `movePola`, `posOf`, `saveMine`, 손동작, 방향키, 안내 문구. `attachDrag`·`savePos`·기울기 막대 삭제.
 - [x] 3. 진짜 크롬에 CDP 로 마우스 왼쪽/오른쪽·손가락 두 개를 넣어 확인 (컴퓨터·태블릿·폰), Review Focus 5가지.
-- [ ] 4. 커밋·푸시, 배포본 md5 비교, 기억 갱신.
+- [x] 4. 커밋·푸시, 배포본 md5 비교, 기억 갱신.
