@@ -818,6 +818,7 @@ button{cursor:pointer;font-family:var(--body);-webkit-tap-highlight-color:transp
 .chat-list{display:flex;flex-direction:column-reverse;height:calc(var(--book-h) - 400px);min-height:200px;overflow-y:auto;overscroll-behavior:contain;padding:12px 2px;}
 .chat-msgs{display:flex;flex-direction:column;gap:6px;}
 .chat-msgs:empty::before{content:'아직 대화가 없어요. 먼저 말을 걸어 보세요';align-self:center;padding:24px 0;font-size:14px;color:var(--ink2);}
+.chat-msgs.alone:empty::before{content:'짝꿍과 연결되면 여기서 대화할 수 있어요';}
 .chat-day,.chat-more{align-self:center;margin:8px 0 4px;font-size:12px;color:var(--ink2);}
 .chat-more{border:none;background:none;padding:4px 8px;text-decoration:underline;text-underline-offset:3px;}
 .chat-msg{display:flex;align-items:flex-end;gap:6px;max-width:84%;}
@@ -3149,7 +3150,8 @@ function renderChat(){
   var box=document.getElementById('chat-msgs');
   box.textContent='';delete box.dataset.day;
   chatMsgs.forEach(chatAppend);
-  document.getElementById('chat-partner').textContent=partner?(partner.nickname||'짝꿍'):isSolo()?'혼자 쓰는 다이어리예요':'짝꿍을 기다리는 중';
+  document.getElementById('chat-partner').textContent=partner?(partner.nickname||'짝꿍'):'대화';
+  box.classList.toggle('alone',!partner);
   document.querySelectorAll('#chat-form input,#chat-form button').forEach(function(el){el.disabled=!partner;});
 }
 function chatListen(){
