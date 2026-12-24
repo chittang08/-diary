@@ -78,18 +78,21 @@ body{background-color:var(--desk);color:var(--ink);font-family:var(--body);font-
 /* ===== 다이어리 본문 ===== */
 .paper{position:relative;z-index:2;border-radius:3px 10px 10px 3px;padding:24px 26px 34px 50px;height:var(--book-h);overflow-y:auto;overflow-x:hidden;scrollbar-width:none;
   overscroll-behavior-y:contain;
+  --margin-x:36px;   /* 왼쪽 빨간 세로줄 자리 */
   background:
+    linear-gradient(90deg,transparent var(--margin-x),rgba(198,104,120,.34) var(--margin-x) calc(var(--margin-x) + 1.2px),transparent 0),
     var(--grain-paper),
     var(--rule),
     linear-gradient(90deg,rgba(94,74,54,.10) 0,rgba(94,74,54,0) 34px),
     linear-gradient(180deg,#FFFCF4 0%,#FDF7E9 62%,#FAF2E0 100%);
+  background-attachment:local;   /* 내리면 줄 그어진 종이도 글과 같이 올라감 (스프링은 아래 스크립트가 맞춤) */
   box-shadow:
     0 0 0 1px rgba(94,74,54,.10),
     5px 5px 0 -1px #F1E6D1,5px 5px 0 0 rgba(94,74,54,.10),
     10px 10px 0 -1px #ECE0C9,10px 10px 0 0 rgba(94,74,54,.09),
     0 26px 44px -26px rgba(70,52,36,.55);}
-.paper::before{content:'';position:absolute;z-index:1;left:36px;top:0;bottom:0;width:1.2px;background:rgba(198,104,120,.34);pointer-events:none;}
 .spiral{position:absolute;z-index:3;left:-18px;top:18px;bottom:18px;width:40px;background:var(--ring) 0 0/40px 26px round;pointer-events:none;
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 6px calc(100% - 6px),transparent);mask-image:linear-gradient(180deg,transparent,#000 6px calc(100% - 6px),transparent);   /* 종이를 내릴 때 끝의 링이 칼로 자른 듯 보이지 않게 */
   filter:drop-shadow(1px 1px 1px rgba(60,45,32,.18));}
 .bookmarks{position:absolute;z-index:1;top:88px;right:-42px;display:flex;flex-direction:column;gap:6px;}
 .bookmark{writing-mode:vertical-rl;width:46px;padding:18px 0 16px 16px;border:none;border-radius:0 9px 9px 0;
@@ -244,7 +247,7 @@ body.cover-on{overflow:hidden;}
   @supports(height:100dvh){:root{--book-h:calc(100dvh - 80px);}}
   .container{padding:24px 46px 32px 26px;}
   .paper{padding:18px 14px 22px 36px;border-radius:2px 8px 8px 2px;}
-  .paper::before{left:25px;}
+  .paper{--margin-x:25px;}
   .spiral{left:-18px;width:38px;background-size:38px 26px;background-image:var(--ring);}
   .bookmarks{right:-34px;top:64px;}
   .cover-tabs{right:-34px;}
@@ -384,7 +387,7 @@ body.cover-on{overflow:hidden;}
   background:rgba(46,41,37,.38);overflow-y:auto;}
 .day-sheet[data-closing]{pointer-events:none;overflow:hidden;}   /* 닫히는 동안 누르면 뒤의 달력이 받음 */
 .day-card{position:relative;width:min(480px,100%);max-height:calc(var(--vh) - 40px);overflow-y:auto;margin:auto;border-radius:8px;padding:26px 22px 22px;
-  background:var(--grain-paper),var(--rule-soft),linear-gradient(180deg,#FFFCF4,#FBF4E4);
+  background:var(--grain-paper),var(--rule-soft),linear-gradient(180deg,#FFFCF4,#FBF4E4);background-attachment:local;
   box-shadow:0 0 0 1px rgba(94,74,54,.12),0 30px 60px -30px rgba(40,25,15,.7);}
 .day-card::before{content:'';position:absolute;z-index:2;top:-8px;left:50%;width:84px;height:20px;margin-left:-42px;border-radius:1px;transform:rotate(-2.5deg);pointer-events:none;
   background:repeating-linear-gradient(112deg,rgba(245,199,209,.92) 0 7px,rgba(255,243,245,.94) 7px 14px);box-shadow:0 3px 6px -2px rgba(90,64,56,.22);}
@@ -3472,6 +3475,10 @@ function showTab(name){
   scrollBookTop();
 }
 function scrollBookTop(){window.scrollTo(0,0);document.querySelector('.book .paper').scrollTop=0;}
+// 종이를 내리면 스프링도 같이 (링 무늬가 딱 맞게 반복돼서 아무리 내려도 이어짐)
+document.querySelector('.book .paper').addEventListener('scroll',function(){
+  document.querySelector('.book>.spiral').style.backgroundPositionY=-this.scrollTop+'px';
+},{passive:true});
 
 // ===== 설정: 글꼴 =====
 function renderFontPicker(){
@@ -3521,7 +3528,8 @@ function riffle(dir,opts){
   if(flipping||!canAnimate()){mid();if(opts.done)opts.done(function(){});return;}
   flipping=true;
   var paperEl=document.querySelector('.paper');
-  var r=paperEl.getBoundingClientRect();
+  var r=paperEl.getBoundingClientRect(),top=paperEl.scrollTop;
+  function keepScroll(){stage.querySelectorAll('.paper').forEach(function(p){p.scrollTop=top;});}   // 내려 보던 자리 그대로 넘어가게 (복사본은 맨 위에서 시작함)
 
   var stage=document.createElement('div');
   stage.className='flip-stage';
@@ -3561,6 +3569,7 @@ function riffle(dir,opts){
     for(var i=0;i<blanks;i++) sheets.push(makeSheet(false,blanks-i));
     if(opts.content) sheets.push(makeSheet(true,0));
     document.body.appendChild(stage);
+    keepScroll();
     mid();   // 실제 화면은 종이 더미 밑에서 미리 바뀌어 있음
     var last=null,total=0;
     for(var k=0;k<sheets.length;k++){            // 맨 위 장부터 차례로 넘어감
@@ -3574,6 +3583,7 @@ function riffle(dir,opts){
     // 지금 페이지(내용)를 맨 밑에 그대로 두고, 왼쪽에서 속지들이 넘어와 쌓인 뒤 마지막에 이전 페이지가 넘어옴
     if(opts.content) makeSheet(true,0);
     document.body.appendChild(stage);
+    keepScroll();
     mid();   // 실제 화면은 복사본 밑에서 미리 바뀌어 있음
     var incoming=[];
     for(var j=0;j<blanks;j++) incoming.push(makeSheet(false,blanks-j));

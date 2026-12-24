@@ -8,7 +8,7 @@ const { app, BrowserWindow, screen, shell, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
-const SITE = process.env.DIARY_URL || 'https://chittang08.github.io/-diary/';   // DIARY_URL: 미리보기 서버로 시험할 때만
+const SITE = process.env.DIARY_URL || 'https://diary-dqx.pages.dev/';   // DIARY_URL: 미리보기 서버로 시험할 때만
 const ICON = path.join(__dirname, 'icon.ico');
 const PRELOAD = path.join(__dirname, 'preload.js');
 
