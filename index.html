@@ -499,7 +499,7 @@ body.cover-on{overflow:hidden;}
 .day-add:has(input:disabled){opacity:.6;cursor:progress;}
 .day-msg{font-size:12.5px;color:var(--red);margin-top:10px;min-height:1em;line-height:1.5;}
 .day-msg.ok{color:var(--green);}
-.ask{z-index:7300;}   /* 다른 창(날짜 종이·배치 막대·새 앨범) 위에 뜸 */
+.ask{z-index:8100;}   /* 다른 창과 로그인·연결 화면(8000) 위에 뜸 (거기서도 탈퇴를 물어봄) */
 .ask-card{width:min(340px,100%);padding:26px 20px 20px;text-align:center;}
 .ask-card .day-title{padding-right:0;}
 .ask-card .day-sub{margin:6px 0 0;}
@@ -548,7 +548,7 @@ body.cover-on{overflow:hidden;}
 }
 /* ===== 사진첩 (앨범 책장 · 앨범 페이지) ===== */
 .album-panel{padding:18px 18px 20px;}   /* 종이 질감은 위 .calendar,.album-panel 공통 규칙 */
-.album-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;}
+.album-head{display:flex;align-items:center;gap:10px;margin:0 18px 14px 0;flex-wrap:wrap;}   /* 오른쪽 18px: 접힌 귀퉁이가 버튼을 가리지 않게 */
 .album-title{flex:1;min-width:0;font-family:var(--hand);font-size:28px;font-weight:700;color:var(--ink);line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .album-add{font-family:var(--hand);font-size:15px;color:var(--ink2);background:rgba(255,253,245,.6);border:1.2px dashed rgba(94,74,54,.32);border-radius:9px;padding:6px 12px;transition:all .18s;white-space:nowrap;}
 .album-add:hover{background:#FFFCF3;color:var(--rose-deep);border-color:rgba(191,110,126,.5);}
@@ -2705,9 +2705,11 @@ document.getElementById('album-new-form').addEventListener('submit',async functi
   e.preventDefault();
   if(!sb||!me||!couple) return;
   var title=document.getElementById('album-new-title').value.trim().slice(0,30);
-  if(!title) return;
-  var msg=document.getElementById('album-new-msg');
+  var msg=document.getElementById('album-new-msg'),btn=this.querySelector('[type=submit]');
+  if(!title||btn.disabled) return;
+  btn.disabled=true;   // 두 번 눌러 앨범이 둘 생기지 않게
   var r=await sb.from('albums').insert({couple_id:couple.id,title:title,cover:newCover,sort:albums.length});
+  btn.disabled=false;
   if(r.error){msg.textContent='만들지 못했어요. 다시 해주세요.';console.error(r.error);return;}
   closeNewAlbum();
   try{await loadAlbums();}catch(err){console.error(err);}
@@ -3610,7 +3612,12 @@ function closeBook(){
 // secret / service_role 키는 절대 여기 넣지 말 것.
 var SUPABASE_URL='https://tzkygyodhfspoxoqoscn.supabase.co';
 var SUPABASE_KEY='sb_publishable_Yiz5JPz6rKCndWe0iVV4wQ_-zLY7ao9';
-var sb=window.supabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
+// 서버 답이 안 오면 화면이 말없이 멈추므로 20초 뒤엔 실패로 처리해 안내가 뜨게 함 (사진 파일은 느린 인터넷을 생각해 2분)
+function fetchOrFail(url,o){
+  if(!AbortSignal.timeout||(o&&o.signal)) return fetch(url,o);
+  return fetch(url,Object.assign({},o,{signal:AbortSignal.timeout(String(url).indexOf('/storage/v1/')>0?120000:20000)}));
+}
+var sb=window.supabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:fetchOrFail}}):null;
 
 var me=null;          // 로그인한 사용자
 var myProfile=null;   // 내 닉네임
@@ -3717,7 +3724,7 @@ async function startSolo(){
   soloCreating=false;
   if(r.error){   // 실패하면 평소 연결 화면에서 직접 만들 수 있게
     showCoupleGate();
-    document.getElementById('couple-msg').textContent=r.error.message;
+    document.getElementById('couple-msg').textContent=koreanAuthError(r.error);
     return;
   }
   await refreshSession({user:me});
@@ -3950,6 +3957,7 @@ async function refreshSession(session){
 
 function koreanAuthError(err){
   var m=(err&&err.message)||'';
+  if(/fetch|network|timed? ?out|abort/i.test(m)) return '인터넷 연결이 불안정해요. 잠시 후 다시 해 주세요.';
   if(/Invalid login credentials/i.test(m)) return '이메일이나 비밀번호가 맞지 않아요.';
   if(/Email not confirmed/i.test(m)) return '메일함에서 인증 링크를 먼저 눌러주세요.';
   if(/already registered/i.test(m)) return '이미 가입된 이메일이에요. 로그인해 주세요.';
@@ -4008,10 +4016,15 @@ document.getElementById('auth-form').addEventListener('submit',async function(e)
 
 document.getElementById('btn-create').addEventListener('click',async function(){
   var btn=this,msg=document.getElementById('couple-msg');
-  msg.textContent='';btn.disabled=true;
+  msg.textContent='다이어리를 만드는 중이에요…';btn.disabled=true;
   var r=await sb.rpc('create_couple');
   btn.disabled=false;
-  if(r.error){msg.textContent=r.error.message;return;}
+  if(r.error){
+    msg.textContent=koreanAuthError(r.error);
+    if(/이미/.test(r.error.message)) refreshSession({user:me});   // 답만 못 받고 만들어는 졌던 경우: 다시 누르면 그 다이어리로
+    return;
+  }
+  msg.textContent='';
   justCreated=true;
   await refreshSession({user:me});
 });
@@ -4023,7 +4036,7 @@ document.getElementById('join-form').addEventListener('submit',async function(e)
   msg.textContent='';
   if(code.length!==6){msg.textContent='초대 코드 6자리를 입력해 주세요.';return;}
   var r=await sb.rpc('join_couple',{code:code});
-  if(r.error){msg.textContent=r.error.message;return;}
+  if(r.error){msg.textContent=koreanAuthError(r.error);return;}
   if(!r.data||!r.data.id){msg.textContent='초대 코드를 찾을 수 없어요. 이미 연결이 끝난 코드일 수도 있어요. (15분에 5번까지)';return;}
   // 다이어리를 만들어 둔 짝꿍에게 "연결됐어요" 알림을 보내 달라고 서버에 부탁
   sb.functions.invoke('notify-message',{body:{joined:true}}).then(function(x){if(x.error) console.error('push:',x.error);});
