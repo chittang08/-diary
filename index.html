@@ -15,8 +15,10 @@
 <!-- 보안: 정해진 곳(우리 Supabase, 글꼴 CDN)과만 통신하고, 다른 곳의 스크립트는 못 돌게 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https://tzkygyodhfspoxoqoscn.supabase.co; connect-src 'self' https://tzkygyodhfspoxoqoscn.supabase.co wss://tzkygyodhfspoxoqoscn.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<!-- 버전 고정 + 무결성 해시: CDN 파일이 바뀌면 브라우저가 실행을 거부함 -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
+<!-- 서버 연결 파일: 미리 받아만 두고 실행은 본문 끝에서 (첫 화면을 막지 않게). 버전·해시를 바꾸면 아래쪽 script 도 같이 -->
+<link rel="preload" as="script" fetchpriority="high" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous">
+<!-- 대화에 쓰는 고딕체: 표지에는 안 쓰니 첫 화면이 기다리지 않게 나중에 붙임 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <!-- 손글씨 글꼴: 설정 칸에서 고른 것(기본 나눔손글씨 또박또박). 글자 조각으로 나눠서 쓰는 글자만 받음 -->
 <link rel="stylesheet" id="hand-css" href="fonts/ttobak.css">
 <script>
@@ -39,7 +41,6 @@ function setHandFont(key){handKey=applyHandFont(key);document.getElementById('ha
 try{var savedHand=handFont(localStorage.getItem('hand-font'));if(savedHand) setHandFont(savedHand[0]);}catch(e){}
 </script>
 <style>
-@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
 *{box-sizing:border-box;margin:0;padding:0;}
 :root{
   --ink:#2E2925;--ink2:#6E6259;--ink3:#A89C8E;
@@ -69,7 +70,8 @@ body{background-color:var(--desk);color:var(--ink);font-family:var(--body);font-
 ::selection{background:rgba(246,201,210,.7);color:var(--ink);}
 :focus-visible{outline:2px solid rgba(161,90,102,.45);outline-offset:2px;}
 /* 공책 한 권의 크기: 표지와 모든 페이지가 똑같이 씀. 화면 높이에 맞추고 가로:세로 ≈ 3:4 */
-:root{--book-h:calc(100vh - 70px);--book-w:min(880px,calc(var(--book-h) * 0.74));}
+:root{--vh:100vh;--book-h:calc(var(--vh) - 70px);--book-w:min(880px,calc(var(--book-h) * 0.74));}
+@supports(height:100dvh){:root{--vh:100dvh;}}   /* 휴대폰 주소창을 뺀 실제 보이는 높이 */
 .container{max-width:960px;margin:0 auto;padding:28px 54px 42px 26px;}
 .book{position:relative;width:var(--book-w);max-width:100%;margin:0 auto;}
 
@@ -239,7 +241,7 @@ body.cover-on{overflow:hidden;}
 @media(max-width:500px){
   /* 휴대폰: 책 둘레에 책상 여백을 남기고, 높이는 주소창을 뺀 실제 보이는 영역(dvh) 기준 */
   :root{--book-w:100%;--book-h:calc(100vh - 124px);}
-  @supports(height:100dvh){:root{--book-h:calc(100dvh - 124px);}}
+  @supports(height:100dvh){:root{--book-h:calc(100dvh - 80px);}}
   .container{padding:24px 46px 32px 26px;}
   .paper{padding:18px 14px 22px 36px;border-radius:2px 8px 8px 2px;}
   .paper::before{left:25px;}
@@ -381,7 +383,7 @@ body.cover-on{overflow:hidden;}
 .day-sheet{position:fixed;inset:0;z-index:7000;display:flex;align-items:center;justify-content:center;padding:20px 16px;
   background:rgba(46,41,37,.38);overflow-y:auto;}
 .day-sheet[data-closing]{pointer-events:none;overflow:hidden;}   /* 닫히는 동안 누르면 뒤의 달력이 받음 */
-.day-card{position:relative;width:min(480px,100%);max-height:calc(100vh - 40px);overflow-y:auto;margin:auto;border-radius:8px;padding:26px 22px 22px;
+.day-card{position:relative;width:min(480px,100%);max-height:calc(var(--vh) - 40px);overflow-y:auto;margin:auto;border-radius:8px;padding:26px 22px 22px;
   background:var(--grain-paper),var(--rule-soft),linear-gradient(180deg,#FFFCF4,#FBF4E4);
   box-shadow:0 0 0 1px rgba(94,74,54,.12),0 30px 60px -30px rgba(40,25,15,.7);}
 .day-card::before{content:'';position:absolute;z-index:2;top:-8px;left:50%;width:84px;height:20px;margin-left:-42px;border-radius:1px;transform:rotate(-2.5deg);pointer-events:none;
@@ -518,7 +520,7 @@ body.cover-on{overflow:hidden;}
 .ask-actions .gate-btn.danger-solid:active{transform:rotate(1deg) translate(2px,2px);box-shadow:1px 1px 0 #5A2A23;}
 .photo-view{position:fixed;inset:0;z-index:7500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;
   background:rgba(30,24,20,.9);cursor:zoom-out;}
-.photo-view img{max-width:100%;max-height:calc(100vh - 80px);border-radius:3px;box-shadow:0 20px 50px rgba(0,0,0,.5);background:#111;}
+.photo-view img{max-width:100%;max-height:calc(var(--vh) - 80px);border-radius:3px;box-shadow:0 20px 50px rgba(0,0,0,.5);background:#111;}
 .photo-view-cap{font-family:var(--hand);font-size:14px;color:rgba(255,246,236,.85);}
 @media(max-width:500px){
   .sheet-wrap{margin:2px 4px 10px 0;}
@@ -678,7 +680,7 @@ body.cover-on{overflow:hidden;}
   .album-panel{padding:12px 10px 14px;}
   .album-title{font-size:23px;}
   .album-open .album-title{flex:1 1 100%;order:3;white-space:normal;margin-top:2px;}
-  .shelf{grid-template-columns:repeat(3,1fr);gap:14px 10px;}
+  .shelf{grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:14px 10px;}   /* 더 좁으면 이름표가 장수를 가림 */
   .pola-cap{font-size:11.5px;}
 }
 /* ===== 추억 (노트 표지들 · 노트 안 폴라로이드 · 쓰기 창 · 보기 화면) ===== */
@@ -766,8 +768,8 @@ body.cover-on{overflow:hidden;}
 /* 보기 화면: 사진은 왼쪽(검은 반투명 위), 글은 오른쪽 종이에 */
 .memo-view{position:fixed;inset:0;z-index:7400;display:flex;align-items:stretch;justify-content:center;gap:24px;padding:62px 28px 28px;background:rgba(0,0,0,var(--memo-view-dim));}   /* 위 62px: 왼쪽 위 ✕ 가 사진을 가리지 않게 */
 .memo-view-photos{flex:1.25 1 0;min-width:0;max-width:640px;display:flex;flex-direction:column;align-items:center;gap:16px;overflow-y:auto;padding:4px 2px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent;}
-.memo-view-photos img{display:block;max-width:100%;max-height:calc(100vh - 100px);border-radius:3px;background:#111;box-shadow:0 20px 50px rgba(0,0,0,.5);}
-.memo-view-paper{position:relative;flex:1 1 0;min-width:0;max-width:440px;align-self:center;max-height:calc(100vh - 100px);overflow-y:auto;padding:29px 22px 20px 28px;border-radius:4px;
+.memo-view-photos img{display:block;max-width:100%;max-height:calc(var(--vh) - 100px);border-radius:3px;background:#111;box-shadow:0 20px 50px rgba(0,0,0,.5);}
+.memo-view-paper{position:relative;flex:1 1 0;min-width:0;max-width:440px;align-self:center;max-height:calc(var(--vh) - 100px);overflow-y:auto;padding:29px 22px 20px 28px;border-radius:4px;
   background:var(--grain-paper),var(--rule-soft),linear-gradient(180deg,#FFFCF4,#FBF4E4);background-attachment:local;
   box-shadow:0 0 0 1px rgba(94,74,54,.12),0 30px 60px -30px rgba(0,0,0,.7);}
 .memo-view-meta{font-family:var(--hand);font-size:15px;line-height:29px;color:var(--ink2);}
@@ -911,6 +913,38 @@ html,body{overscroll-behavior-y:contain;}
 .pull-refresh.loading .pull-icon{animation:pullSpin .8s linear infinite;}
 .pull-refresh.fail{color:var(--text2);}
 @keyframes pullSpin{to{transform:rotate(360deg);}}
+
+/* ===== 손가락으로 누르는 기기: 보이는 크기는 그대로, 누르는 자리만 넓힘 ===== */
+@media(pointer:coarse){
+  .close-book,.cal-year-nav button,.cal-nav,.cal-pop,.film-archive-link,.gate-link,.chat-bell,.ln-go{position:relative;}
+  .close-book::after,.cal-year-nav button::after,.cal-nav::after,.cal-pop::after,.film-archive-link::after,.gate-link::after,.chat-bell::after,.ln-go::after{content:'';position:absolute;inset:-9px -3px;}
+  .cal-nav::after{inset:-3px -7px -10px;}
+  .cal-pop::after{inset:-9px -3px -3px;}
+  .cal-year-nav{flex-direction:row;gap:12px;}   /* 위아래로 붙어 있으면 손가락으로 골라 누를 수 없음 (▼ 바로 밑에 ‹ 가 있음) */
+  .cal-year-nav button::after{inset:-14px -6px -5px;}
+  .dday-btn::before{content:'';position:absolute;inset:-2px -6px -8px;}   /* ::after 는 연필 밑줄 */
+  .bookmark::after{content:'';position:absolute;inset:-3px -6px -3px 0;}
+  .acct-links{row-gap:16px;}
+  .mood-color{width:40px;height:32px;}
+}
+/* ===== 눕힌 휴대폰: 높이가 모자라니 책을 옆으로 넓히고, 머리말은 한 줄, 책갈피는 작게 ===== */
+@media(orientation:landscape) and (max-height:500px) and (pointer:coarse){
+  :root{--book-w:100%;--book-h:calc(var(--vh) - 34px);}
+  .container{max-width:760px;padding:12px 44px 22px 28px;}
+  .paper{padding:10px 16px 16px 46px;}
+  .header{align-items:center;padding-bottom:6px;margin-bottom:8px;}
+  .header>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;}
+  .header-title{font-size:22px;}
+  .header-chapter{font-size:15px;}
+  .header-date,.header-couple{margin-top:0;font-size:14px;}
+  .bookmarks,.cover-tabs{top:8px;right:-34px;gap:3px;}
+  .bookmark{width:38px;padding:7px 0 6px 14px;font-size:13px;letter-spacing:.04em;}
+  .cover-title-wrap{top:12%;padding:20px 5% 14px;}
+  .cover-title{font-size:38px;}
+  .cover-line{margin-top:10px;}
+  .cover-band{top:66%;height:14%;}
+  .chat-list{height:calc(var(--book-h) - 190px);min-height:110px;}
+}
 
 /* ===== 컴퓨터용 앱 창 (바탕화면 아이콘으로 열면 주소에 ?shell=1 이 붙음): 옆 여백 없이 책만 창에 꽉 차게 ===== */
 .shell{--book-h:calc(100vh - 34px);}
@@ -1494,7 +1528,11 @@ document.getElementById('header-title').textContent=DIARY_TITLE;
 var now=new Date();
 document.getElementById('cover-year').textContent=now.getFullYear()+' DIARY';
 document.getElementById('today-date').textContent=now.getFullYear()+'년 '+(now.getMonth()+1)+'월 '+now.getDate()+'일';
-
+</script>
+<!-- 표지 글자까지 그린 다음에 받음 (머리에 두면 느린 휴대폰에서 빈 화면이 오래 보임) -->
+<!-- 버전 고정 + 무결성 해시: CDN 파일이 바뀌면 브라우저가 실행을 거부함 -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
+<script>
 // ===== 캘린더 =====
 var CAL_MIN=2000,CAL_MAX=2040;
 var CAL_MONTHS_EN=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
