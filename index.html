@@ -390,9 +390,9 @@ body.cover-on{overflow:hidden;}
 .day-close:hover{color:var(--rose-deep);background:rgba(246,201,210,.45);}
 .day-title{font-family:var(--hand);font-size:26px;font-weight:700;color:var(--ink);line-height:1.2;padding-right:36px;}
 .day-sub{font-family:var(--hand);font-size:14px;color:var(--ink3);margin:3px 0 14px;}
-/* 약속 쪽지: 날짜 창 왼쪽. 옆에 자리가 없으면(폰·앱 창) 저절로 날짜 창 위로 올라감 */
+/* 약속 쪽지: 날짜 창 왼쪽. 옆에 자리가 없으면(폰) 저절로 날짜 창 위로 올라감. 컴퓨터용 앱 창(책 안쪽 638px)에서도 옆에 서도록 날짜 창은 370px 까지 줄어듦 */
 .day-pair{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:18px 22px;width:min(760px,100%);margin:auto;}
-.day-pair .day-card{margin:0;}
+.day-pair .day-card{flex:99 1 370px;max-width:480px;margin:0;}
 .day-side{flex:1 1 230px;max-width:480px;display:flex;flex-direction:column;gap:24px;}
 .plan-card{position:relative;box-sizing:border-box;padding:22px 16px 14px;border-radius:4px 7px 5px 6px;transform:rotate(-1.2deg);
   background:var(--grain-paper),var(--rule-soft),linear-gradient(180deg,#FFFBEA,#FBF1D6);
@@ -1552,7 +1552,7 @@ function calToday(){var n=new Date();calGo(n.getFullYear(),n.getMonth());}
 var monthPhotos={};     // {'YYYY-MM-DD': [{id,storage_path,uploader_id,url}, ...]} 지금 보는 달
 var monthMoods={};      // {'YYYY-MM-DD': {user_id: {id, shape, color}}} 지금 보는 달 (entries 표)
 var monthPlans={};      // {'YYYY-MM-DD': [{id, author_id, plan_date, title}, ...]} 지금 보는 달의 약속 (적은 순서)
-var monthLines={};      // {'YYYY-MM-DD': {작성자id: 글}} 하루 한 줄. 짝꿍 글은 내가 쓴 날 것만 들어 있음 (서버가 안 보내 줌)
+var monthLines={};      // {'YYYY-MM-DD': {작성자id: 글}} 하루 한 줄. at 은 내가 쓴 시각. 짝꿍 글은 열린 날 것만 들어 있음 (안 열린 글은 서버가 안 보내 줌)
 var monthSealed={};     // {'YYYY-MM-DD': true} 짝꿍은 넣었고 나는 아직인 날
 var photoUrlCache={};   // storage_path → {url, exp}
 var SIGN_SECS=7*24*3600;   // 열람 주소 유효 기간 (7일). 화면에 돌아오거나 당겨서 새로고침하면 어차피 새로 받음
@@ -1674,7 +1674,7 @@ function renderMonthPhotos(){
     cell.querySelectorAll('.cal-pola,.cal-count,.cal-moods,.cal-letter').forEach(function(x){x.remove();});
     cell.classList.toggle('has-plan',!!(monthPlans[cell.dataset.date]||[]).length);   // 앞뒤 달 날짜는 monthPlans 에 없어서 안 그려짐
     if(cell.classList.contains('other')) return;   // 앞뒤 달 날짜는 틀도 없이 흐리게만
-    if(monthSealed[cell.dataset.date]) cell.insertAdjacentHTML('beforeend',CAL_LETTER);
+    if(monthSealed[cell.dataset.date]||lineNews(cell.dataset.date)) cell.insertAdjacentHTML('beforeend',CAL_LETTER);
     var moods=[moodOf(cell.dataset.date,me&&me.id),moodOf(cell.dataset.date,partner&&partner.id)].filter(function(x){return x&&x.shape;});
     if(moods.length){
       var mm=document.createElement('span');
@@ -1789,16 +1789,21 @@ var LN_INK='stroke="rgba(94,74,54,.32)" stroke-width="1.1" vector-effect="non-sc
 var CAL_LETTER='<span class="cal-letter" role="img" aria-label="짝꿍이 넣은 편지가 있어요"><svg viewBox="0 0 26 19"><rect x="1" y="1" width="24" height="17" rx="1.8" fill="#FBF0D8" stroke="#8A6A4F" stroke-width="1.3"/><path d="M1.6 2L13 10.8L24.4 2" fill="#F2E0BD" stroke="#8A6A4F" stroke-width="1.3" stroke-linejoin="round"/><circle cx="13" cy="10.2" r="2.9" fill="#D8453A"/></svg></span>';
 var lineOut=false;      // 봉해 둔 내 글을 꺼내 보는 중
 var lineEdit=false;     // 넣은 글을 고치는 중
+var LINE_WAIT=24*3600e3;   // 넣고 24시간이 지나면 짝꿍이 안 썼어도 열림. 짝꿍 글을 언제 보내 줄지는 서버 규칙(day_lines)이 정하고, 여기는 내 글의 모습만
 var lineSig='',lineRun=0,lineQuery=0,lineBusy=false;   // 지금 그려 둔 모습 / 장면 번호 / 물어본 번호 / 저장 중
 async function fetchLines(first,last){
   var qs=await Promise.all([
-    sb.from('day_lines').select('author_id,line_date,body').eq('couple_id',couple.id).gte('line_date',first).lte('line_date',last),
+    sb.from('day_lines').select('author_id,line_date,body,created_at').eq('couple_id',couple.id).gte('line_date',first).lte('line_date',last),
     sb.rpc('sealed_line_dates',{p_from:first,p_to:last})
   ]);
   if(qs[0].error) throw qs[0].error;
   if(qs[1].error) throw qs[1].error;
   var out={lines:{},sealed:{}};
-  qs[0].data.forEach(function(l){(out.lines[l.line_date]=out.lines[l.line_date]||{})[l.author_id]=l.body;});
+  qs[0].data.forEach(function(l){
+    var d=out.lines[l.line_date]=out.lines[l.line_date]||{};
+    d[l.author_id]=l.body;
+    if(l.author_id===me.id) d.at=l.created_at;
+  });
   qs[1].data.forEach(function(d){out.sealed[d]=true;});
   return out;
 }
@@ -1816,25 +1821,35 @@ function lineSeen(key,mark){
   try{l=JSON.parse(localStorage.getItem(k))||[];if(mark&&l.indexOf(key)<0) localStorage.setItem(k,JSON.stringify(l.concat(key)));}catch(e){}
   return l.indexOf(key)>=0;
 }
+// 24시간이 지나 저절로 열렸는데 아직 안 본 짝꿍 편지 (달력에 편지 그림을 남겨 둠)
+function lineNews(key){var d=monthLines[key]||{};return !!(partner&&d[partner.id]&&!d[me.id]&&!lineSeen(key));}
+function lineOpensText(ms){
+  var t=new Date(ms),h=t.getHours();
+  return '늦어도 '+(calKey(t)===calKey(new Date())?'오늘 ':'내일 ')+(h<12?'오전 ':'오후 ')+(h%12||12)+':'+('0'+t.getMinutes()).slice(-2)+'에 열려요';
+}
 // 지금 보여줄 모습: write 적는 편지지 · shut 봉해짐 · mine 내 글만 꺼냄 · open 열림. 보여줄 게 없는 날은 null
 function lineState(){
   var key=openDayKey;
   if(!me||!couple||!key) return null;
   var d=monthLines[key]||{},mine=d[me.id]||'',yours=partner&&d[partner.id]||'',sealed=!mine&&!!monthSealed[key];
   var solo=!partner&&isSolo(),recent=key>=lockBefore()&&key<=calKey(new Date());
-  var view=!mine?(recent||sealed?'write':''):yours?'open':lineEdit?'write':solo?'open':lineOut?'mine':'shut';
+  var opens=mine?Date.parse(d.at)+LINE_WAIT:0,aged=mine&&Date.now()>=opens;
+  var view=mine?(yours?'open':lineEdit?'write':solo||aged?'open':lineOut?'mine':'shut')
+    :yours&&!lineEdit?'open':yours||recent||sealed?'write':'';
   if(!view) return null;
-  var o={key:key,view:view,mine:mine,yours:yours,sealed:sealed,solo:solo,canEdit:!yours&&(!solo||recent),
+  var o={key:key,view:view,mine:mine,yours:yours,sealed:sealed,solo:solo,opens:opens,canEdit:!mine||!yours&&(solo?recent:!aged),
     who:nickOf(me.id),whose:partner?nickOf(partner.id):'짝꿍',moods:[moodOf(key,me.id),partner?moodOf(key,partner.id):null]};
   o.sig=JSON.stringify(o);
   return o;
 }
 function renderLine(){
   var box=document.getElementById('line-env'),o=lineState();
+  var ta=document.getElementById('line-input');
+  if(o&&!o.mine&&o.view==='open'&&ta&&ta.dataset.key===o.key&&ta.value.trim()){lineEdit=true;o=lineState();}   // 답을 적는 사이 짝꿍 편지가 저절로 열려도 적던 글은 그대로
   box.hidden=!o;
   if(!o){lineRun++;lineSig='';return;}
   if(o.sig===lineSig) return;   // 장면이 나오는 중이거나 바뀐 게 없음
-  if(o.yours&&!lineSeen(o.key)){playLine(o,false);return;}
+  if(o.yours&&o.view==='open'&&!lineSeen(o.key)){playLine(o,false);return;}
   lineRun++;lineSig=o.sig;
   drawLine(o,o.view);
 }
@@ -1860,8 +1875,8 @@ function drawLine(o,view){
   var whose=cut(o.whose,6)+(cut(o.whose,6)===o.whose?'':'…'),d=calParse(o.key);
   body.querySelector('.ln-hint').textContent=view==='open'?(d.getMonth()+1)+'월 '+d.getDate()+'일'
     :o.solo?(view==='write'?'한 줄을 넣어 보세요':'')
-    :!partner?(view==='write'?'짝꿍이 오면 같이 열어요':'짝꿍을 기다리고 있어요')
-    :o.yours?'':o.sealed?whose+'의 한 줄이 들어 있어요':o.mine?whose+'의 한 줄을 기다려요':'둘 다 넣으면 열려요';
+    :!partner?(view==='write'?'짝꿍이 오면 같이 볼 수 있어요':'짝꿍을 기다리고 있어요')
+    :o.yours?'':o.sealed?whose+'의 한 줄이 들어 있어요':o.mine?lineOpensText(o.opens):'둘 다 넣거나 하루 지나면 열려요';
   if(!o.solo&&!o.yours&&(view==='shut'||view==='mine')){
     var peek=add(body,'button','ln-peek');
     peek.type='button';peek.setAttribute('aria-label',view==='mine'?'내 글 다시 넣기':'내가 쓴 글 보기');peek.onclick=peekLine;
@@ -1880,12 +1895,11 @@ function drawLine(o,view){
     ta.oninput();
     if(keep&&keep.focus){ta.focus();ta.setSelectionRange(keep.a,keep.b);}
   }else{
-    one(o.who,o.mine);
-    if(view==='mine') one(o.whose,partner?'아직 안 썼어요':'아직 안 왔어요',true);
-    else if(o.yours) one(o.whose,o.yours);
+    one(o.who,o.mine||'아직 안 썼어요',!o.mine);
+    if(!o.solo) one(o.whose,o.yours||(partner?'아직 안 썼어요':'아직 안 왔어요'),!o.yours);
   }
   if(view==='write'||o.canEdit){
-    var go=add(let_,'button','ln-go',view==='write'?'적기':'고치기');
+    var go=add(let_,'button','ln-go',view==='write'?'적기':o.mine?'고치기':'나도 적기');
     go.type='button';go.onclick=view==='write'?saveLine:editLine;
   }
   add(let_,'div','ln-msg').setAttribute('role','status');
@@ -1954,7 +1968,10 @@ function lineRise(){
 async function playLine(o,put){
   var id=++lineRun,box=document.getElementById('line-env');
   lineSig=o.sig;
-  if(o.yours) lineSeen(o.key,true);
+  if(o.yours){
+    lineSeen(o.key,true);
+    document.querySelectorAll('.cal-day[data-date="'+o.key+'"] .cal-letter').forEach(function(x){x.remove();});
+  }
   if(!canAnimate()){drawLine(o,o.view);return;}
   if(put){await lineTuck(id);if(id!==lineRun) return;}
   drawLine(o,'shut');
@@ -1974,11 +1991,11 @@ async function peekLine(){
   else{await lineTuck(id);if(id!==lineRun) return;drawLine(o,'shut');}
   var b=document.querySelector('#line-env .ln-peek');if(b) b.focus({preventScroll:true});
 }
-// 약속 쪽지가 날짜 창 옆에 못 서는 폭(480+22+230)이면 봉투를 날짜 바로 밑으로
+// 약속 쪽지가 날짜 창 옆에 못 서는 폭(370+22+230)이면 봉투를 날짜 바로 밑으로
 new ResizeObserver(function(es){
   var w=es[0].contentRect.width,box=document.getElementById('line-env'),sub=document.getElementById('day-sub'),side=document.getElementById('day-side');
   if(!w) return;
-  if(w<732){if(box.previousElementSibling!==sub) sub.after(box);}
+  if(w<622){if(box.previousElementSibling!==sub) sub.after(box);}
   else if(box.parentNode!==side) side.appendChild(box);
 }).observe(document.getElementById('day-pair'));
 function setDayMsg(text,ok){var el=document.getElementById('day-msg');el.textContent=text||'';el.className='day-msg'+(ok?' ok':'');}

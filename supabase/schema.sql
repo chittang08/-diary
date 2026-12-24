@@ -131,7 +131,7 @@ create table public.plans (
 );
 create index plans_couple_date_idx on public.plans (couple_id, plan_date);
 
--- 하루 한 줄: 둘 다 써야 서로의 글이 보임. 고치기는 열리기 전까지만, 지우기는 없음 (탈퇴하면 같이 지워짐)
+-- 하루 한 줄: 둘 다 쓰거나, 넣은 지 24시간이 지나면 서로의 글이 보임. 고치기는 열리기 전까지만, 지우기는 없음 (탈퇴하면 같이 지워짐)
 create table public.day_lines (
   couple_id   uuid not null references public.couples(id) on delete cascade,
   author_id   uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -206,13 +206,14 @@ language sql stable security definer set search_path = public
 as $$
   select exists (select 1 from day_lines where couple_id = my_couple_id() and line_date = d and author_id <> auth.uid())
 $$;
--- 짝꿍은 썼는데 나는 아직인 날짜들 (달력의 편지 그림)
+-- 짝꿍은 썼는데 나는 아직이고 저절로 열리지도 않은 날짜들 (달력의 편지 그림)
 create or replace function public.sealed_line_dates(p_from date, p_to date)
 returns setof date
 language sql stable security definer set search_path = public
 as $$
   select l.line_date from day_lines l
   where l.couple_id = my_couple_id() and l.author_id <> auth.uid() and l.line_date between p_from and p_to
+    and l.created_at > now() - interval '24 hours'
     and not exists (select 1 from day_lines m
                     where m.couple_id = l.couple_id and m.line_date = l.line_date and m.author_id = auth.uid())
 $$;
@@ -555,19 +556,23 @@ create policy "plans: 내가 적기" on public.plans
 create policy "plans: 커플이 지우기" on public.plans
   for delete to authenticated using (couple_id = public.my_couple_id());
 
--- day_lines(하루 한 줄): 짝꿍 글은 나도 쓴 날만 보임
-create policy "day_lines: 내 글, 나도 쓴 날은 짝꿍 글도" on public.day_lines
+-- day_lines(하루 한 줄): 짝꿍 글은 나도 쓴 날이나, 짝꿍이 넣은 지 24시간이 지난 뒤에만 보임
+create policy "day_lines: 내 글, 열린 짝꿍 글" on public.day_lines
   for select to authenticated
-  using (couple_id = public.my_couple_id() and (author_id = auth.uid() or public.my_line_on(line_date)));
+  using (couple_id = public.my_couple_id()
+         and (author_id = auth.uid() or public.my_line_on(line_date) or created_at <= now() - interval '24 hours'));
 -- 새로 쓰는 건 한국 시간 어제부터 (해외 시차로 하루 앞까지). 짝꿍이 먼저 쓴 날에는 언제든 답할 수 있음
 create policy "day_lines: 내가 쓰기" on public.day_lines
   for insert to authenticated
   with check (couple_id = public.my_couple_id() and author_id = auth.uid()
               and line_date <= public.kst_today() + 1
               and (line_date >= public.kst_today() - 1 or public.partner_line_on(line_date)));
+-- 짝꿍이 없으면 읽을 사람이 없으니 24시간이 지나도 고칠 수 있음 (혼자 쓰는 사람의 어제 글)
 create policy "day_lines: 열리기 전 내 글 고치기" on public.day_lines
   for update to authenticated
-  using (author_id = auth.uid() and couple_id = public.my_couple_id() and not public.partner_line_on(line_date))
+  using (author_id = auth.uid() and couple_id = public.my_couple_id() and not public.partner_line_on(line_date)
+         and (created_at > now() - interval '24 hours'
+              or not exists (select 1 from public.couple_members m where m.couple_id = day_lines.couple_id and m.user_id <> auth.uid())))
   with check (author_id = auth.uid() and couple_id = public.my_couple_id());
 
 -- albums: 둘이 같이 쓰는 사진첩이라 둘 다 만들고 고치고 지움
