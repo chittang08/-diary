@@ -1420,7 +1420,36 @@ else if(new URLSearchParams(location.search).has('shell')){
         <button type="submit" class="gate-btn" id="auth-submit">로그인</button>
       </form>
       <div class="gate-msg" id="auth-msg"></div>
+      <button type="button" class="gate-link" id="auth-forgot" onclick="openReset()">비밀번호를 잊었어요</button>
       <p class="gate-legal"><a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a> · <a href="terms.html" target="_blank" rel="noopener">이용약관</a></p>
+    </section>
+
+    <!-- 비밀번호 찾기: 메일을 보러 갔다가 앱이 새로 열려도 이어서 할 수 있게 두 단계를 한 화면에 둠 -->
+    <section id="gate-reset" hidden>
+      <div class="gate-title">비밀번호 찾기</div>
+      <p class="gate-sub">가입한 이메일로 확인 숫자를 보내 드려요.</p>
+      <form id="reset-form">
+        <input id="reset-email" type="email" placeholder="이메일" aria-label="이메일" autocomplete="email" required>
+        <button type="submit" class="gate-btn ghost">확인 숫자 받기</button>
+      </form>
+      <div class="gate-or">메일이 왔다면</div>
+      <form id="reset-code-form">
+        <input id="reset-code" type="text" placeholder="메일에 적힌 숫자" aria-label="메일에 적힌 숫자" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required>
+        <button type="submit" class="gate-btn">확인</button>
+      </form>
+      <div class="gate-msg" id="reset-msg" role="status"></div>
+      <button type="button" class="gate-link" onclick="showGateSection('gate-auth')">로그인으로 돌아가기</button>
+    </section>
+
+    <section id="gate-newpw" hidden>
+      <div class="gate-title">새 비밀번호 정하기</div>
+      <p class="gate-sub">확인됐어요. 앞으로 쓸 비밀번호를 적어 주세요.</p>
+      <form id="newpw-form">
+        <input id="newpw" type="password" placeholder="새 비밀번호 (6자 이상)" aria-label="새 비밀번호" autocomplete="new-password" minlength="6" required>
+        <button type="submit" class="gate-btn">이 비밀번호로 바꾸기</button>
+      </form>
+      <div class="gate-msg" id="newpw-msg" role="status"></div>
+      <button type="button" class="gate-link" onclick="signOut()">그만두기 (로그인 화면으로)</button>
     </section>
 
     <!-- 처음 로그인하면(또는 방침·약관이 바뀌면) 다이어리보다 먼저 보이는 동의 창 -->
@@ -3249,7 +3278,7 @@ function bellClick(){
 }
 // 이 기기에서 처음 한 번만 알림을 켤지 물어봄 (대답은 기기에 기억해 두고, 나중에는 대화 창의 종 버튼으로 켤 수 있음)
 function maybeAskPush(){
-  if(!me||needsConsent()||!pushSupported()||Notification.permission!=='default'||localStorage.getItem('diary_push_asked')) return;
+  if(!me||recovering||needsConsent()||!pushSupported()||Notification.permission!=='default'||localStorage.getItem('diary_push_asked')) return;
   document.getElementById('push-ask').hidden=false;
   document.getElementById('push-ask-card').focus();   // 화면 읽어 주는 기능이 창을 읽도록 (테두리 표시는 없음)
 }
@@ -3629,7 +3658,7 @@ var justCreated=false;
 var authMode='login';
 
 function showGateSection(id){
-  ['gate-loading','gate-auth','gate-consent','gate-nickset','gate-couple','gate-wait','gate-error'].forEach(function(s){
+  ['gate-loading','gate-auth','gate-reset','gate-newpw','gate-consent','gate-nickset','gate-couple','gate-wait','gate-error'].forEach(function(s){
     document.getElementById(s).hidden=(s!==id);
   });
   document.getElementById('gate').hidden=!id;
@@ -3644,6 +3673,7 @@ function renderGate(){
     document.getElementById('gate-error-msg').textContent='다이어리 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
     showGateSection('gate-error');return;
   }
+  if(recovering){showGateSection('gate-newpw');return;}   // 새 비밀번호를 정하기 전에는 다이어리로 안 넘어감
   if(!me){showGateSection('gate-auth');}
   else if(needsConsent()) showConsent();   // 동의 전에는 다이어리도 연결 화면도 안 보임
   else if(!couple&&isSolo()){startSolo();return;}   // 혼자할게요로 가입: 연결 화면 없이 바로 내 다이어리를 만듦 (메일 인증 뒤 처음 로그인할 때도)
@@ -3657,7 +3687,7 @@ function renderGate(){
 }
 
 // ===== 첫 로그인 동의 + 별명 =====
-var TERMS_VERSION=1;   // 방침·약관 내용을 바꾸면 올림: 모두 다음 로그인 때 동의 창을 다시 봄
+var TERMS_VERSION=2;   // 방침·약관 내용을 바꾸면 올림: 모두 다음 로그인 때 동의 창을 다시 봄
 function needsConsent(){return !!(me&&myProfile&&(myProfile.terms_version||0)<TERMS_VERSION);}
 function showConsent(){
   if(isGateShown()&&!document.getElementById('gate-consent').hidden) return;   // 이미 보고 있으면 체크한 것을 지우지 않음
@@ -3961,10 +3991,13 @@ function koreanAuthError(err){
   var m=(err&&err.message)||'';
   if(/fetch|network|timed? ?out|abort/i.test(m)) return '인터넷 연결이 불안정해요. 잠시 후 다시 해 주세요.';
   if(/Invalid login credentials/i.test(m)) return '이메일이나 비밀번호가 맞지 않아요.';
+  if(/token has expired|link is invalid/i.test(m)) return '숫자가 맞지 않거나 시간이 지났어요. 다시 확인하거나 메일을 새로 받아 주세요.';
+  if(/different from the old/i.test(m)) return '지금 쓰던 비밀번호와 똑같아요. 다른 비밀번호로 해 주세요.';
+  if(/sending .*email|not authorized/i.test(m)) return '지금은 이 주소로 메일을 보낼 수 없어요. 잠시 후 다시 해 주세요.';
   if(/Email not confirmed/i.test(m)) return '메일함에서 인증 링크를 먼저 눌러주세요.';
   if(/already registered/i.test(m)) return '이미 가입된 이메일이에요. 로그인해 주세요.';
   if(/Password should be/i.test(m)) return '비밀번호는 6자 이상이어야 해요.';
-  if(/rate limit|too many/i.test(m)) return '잠시 후 다시 시도해 주세요. (요청이 너무 많아요)';
+  if(/rate limit|too many|security purposes/i.test(m)) return '잠시 후 다시 시도해 주세요. (요청이 너무 많아요)';
   if(/invalid.*email|email.*invalid/i.test(m)) return '이메일 형식을 확인해 주세요.';
   return m||'문제가 생겼어요. 다시 시도해 주세요.';
 }
@@ -3974,6 +4007,7 @@ function setAuthMode(mode){
   document.querySelectorAll('#gate-auth .gate-tabs button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-mode')===mode);});
   var name=document.getElementById('auth-name'),isNew=mode!=='login';
   name.hidden=!isNew;name.required=isNew;
+  document.getElementById('auth-forgot').hidden=isNew;
   document.getElementById('auth-pw').autocomplete=isNew?'new-password':'current-password';
   document.getElementById('auth-submit').textContent=mode==='solo'?'혼자 시작하기':isNew?'가입하기':'로그인';
   var msg=document.getElementById('auth-msg');msg.textContent='';msg.className='gate-msg';
@@ -4015,6 +4049,37 @@ document.getElementById('auth-form').addEventListener('submit',async function(e)
     btn.disabled=false;
   }
 });
+
+// ===== 비밀번호 찾기 =====
+// 링크가 아니라 숫자로 확인: 링크는 브라우저로 열려서 컴퓨터용 앱·홈 화면 앱을 쓰던 사람이 밖으로 나가게 됨
+// 숫자가 맞으면 PASSWORD_RECOVERY, 비밀번호가 바뀌면 USER_UPDATED 가 와서 맨 아래 onAuthStateChange 가 화면을 넘김
+var recovering=false;
+function openReset(){
+  document.getElementById('reset-email').value=document.getElementById('auth-email').value.trim();
+  document.getElementById('reset-code').value='';
+  document.getElementById('reset-msg').textContent='';
+  showGateSection('gate-reset');
+}
+function onResetForm(id,msgId,call,okText){
+  document.getElementById(id).addEventListener('submit',async function(e){
+    e.preventDefault();
+    if(id==='reset-code-form'&&!document.getElementById('reset-form').reportValidity()) return;   // 이메일 칸이 비었으면 거기부터
+    var msg=document.getElementById(msgId),btn=this.querySelector('[type=submit]');
+    msg.textContent='';msg.className='gate-msg';btn.disabled=true;
+    var r=await call();
+    btn.disabled=false;
+    if(r.error){msg.textContent=koreanAuthError(r.error);return;}
+    if(okText){msg.className='gate-msg ok';msg.textContent=okText;}
+    else this.reset();   // 숫자와 비밀번호는 칸에 남기지 않음 (이메일은 다음 단계에서 씀)
+  });
+}
+function resetEmail(){return document.getElementById('reset-email').value.trim();}
+onResetForm('reset-form','reset-msg',function(){return sb.auth.resetPasswordForEmail(resetEmail());},
+  '가입한 이메일이 맞으면 곧 메일이 도착해요. 안 보이면 스팸함도 봐 주세요.');
+onResetForm('reset-code-form','reset-msg',function(){
+  return sb.auth.verifyOtp({type:'recovery',email:resetEmail(),token:document.getElementById('reset-code').value.replace(/\s/g,'')});
+});
+onResetForm('newpw-form','newpw-msg',function(){return sb.auth.updateUser({password:document.getElementById('newpw').value});});
 
 document.getElementById('btn-create').addEventListener('click',async function(){
   var btn=this,msg=document.getElementById('couple-msg');
@@ -4080,7 +4145,7 @@ async function deleteAccount(){
 async function signOut(){
   if(sb&&me) await pushForget();
   if(sb) await sb.auth.signOut();
-  justCreated=false;
+  justCreated=false;recovering=false;
   setAuthMode('login');
   await refreshSession(null);
 }
@@ -4172,7 +4237,10 @@ if(location.hash==='#chat') openBook('chat');   // 기기 알림을 눌러서 �
 if(sb){
   sb.auth.getSession().then(function(r){refreshSession(r.data.session);});
   sb.auth.onAuthStateChange(function(event,session){
-    if(event==='SIGNED_IN'||event==='SIGNED_OUT'){
+    if(event==='PASSWORD_RECOVERY'){recovering=true;renderGate();if(isCoverShown()) openBook();return;}
+    var changed=recovering&&event==='USER_UPDATED';
+    if(changed||event==='SIGNED_OUT') recovering=false;
+    if(changed||event==='SIGNED_IN'||event==='SIGNED_OUT'){
       // 콜백 안에서 바로 Supabase를 다시 부르면 막힐 수 있어서 한 박자 뒤에 처리
       setTimeout(function(){refreshSession(session);},0);
     }
