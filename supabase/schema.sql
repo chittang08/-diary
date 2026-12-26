@@ -40,6 +40,7 @@ create table public.couples (
   id           uuid primary key default gen_random_uuid(),
   invite_code  text unique,                            -- 기본값은 아래 generate_invite_code() 에서 지정. 둘이 연결되면 null (무효화)
   started_on   date,                                   -- 사귄 날 (D-day 계산용)
+  album_paper  text not null default 'plain' check (album_paper ~ '^[a-z]{1,20}$'),   -- 사진첩 기본 속지 (index.html 의 PAPERS)
   created_at   timestamptz not null default now()
 );
 
@@ -70,7 +71,8 @@ create table public.albums (
   cover       text not null default 'rose' check (cover in ('rose','cherry','coral','butter','sage','mint','sky','navy','lilac','pink','cocoa','plum')),
   sort        int  not null default 0,
   created_by  uuid default auth.uid() references auth.users(id) on delete set null,
-  created_at  timestamptz not null default now()
+  created_at  timestamptz not null default now(),
+  paper       text check (paper ~ '^[a-z]{1,20}$')      -- 이 앨범만 따로 고른 속지 (null 이면 couples.album_paper)
 );
 create index albums_couple_idx on public.albums (couple_id, sort, created_at);
 
@@ -466,11 +468,11 @@ revoke all on public.anniversary_pushes from anon, authenticated;
 
 -- 수정은 바꿔도 되는 칸만
 revoke update on public.couples, public.profiles, public.entries, public.photos, public.push_subscriptions, public.albums from authenticated;
-grant update (started_on)                  on public.couples            to authenticated;
+grant update (started_on, album_paper)     on public.couples            to authenticated;
 grant update (nickname, hand_font)         on public.profiles           to authenticated;
 grant update (content, mood)               on public.entries            to authenticated;
 grant update (caption, entry_id, pos_x, pos_y, rot, size) on public.photos to authenticated;   -- taken_on 은 못 바꿈 (오늘로 올린 뒤 지난 빈 날로 옮겨 잠금을 피하지 못하게)
-grant update (title, cover, sort)          on public.albums             to authenticated;
+grant update (title, cover, sort, paper)   on public.albums             to authenticated;
 revoke all on public.notebooks, public.memories from anon;
 revoke truncate, trigger, references, update on public.notebooks, public.memories from authenticated;   -- 추억 노트·추억은 아직 고치기 없음
 revoke delete on public.notebooks from authenticated;

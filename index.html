@@ -650,6 +650,44 @@ body.cover-on{overflow:hidden;}
 .pola-item.tape-1::before{background:repeating-linear-gradient(112deg,rgba(245,199,209,.95) 0 6px,rgba(255,243,245,.96) 6px 12px);}
 .pola-item.tape-2::before{background:repeating-linear-gradient(112deg,rgba(247,226,160,.95) 0 6px,rgba(255,248,224,.96) 6px 12px);transform:rotate(2.5deg);}
 .pola-item.tape-3::before{background:repeating-linear-gradient(112deg,rgba(196,226,208,.95) 0 6px,rgba(236,248,240,.96) 6px 12px);transform:rotate(-1.5deg);}
+/* 속지: 지금 종이(.over) 밑에 다음 종이(.under)가 깔려 있고, 오른쪽 위 귀퉁이가 --d 만큼 접혀 있음. 넘길 땐 --d 를 끝까지 늘림 */
+@property --d{syntax:'<length>';inherits:true;initial-value:26px;}
+.album-open{background:none;}
+.album-open::before{content:none;}
+.leaves{position:absolute;inset:0;z-index:-1;--d:26px;transition:--d .3s var(--spring,ease);}
+.leaves>*{position:absolute;inset:0;}
+.leaves>[data-p],.paper-card i{--pp:linear-gradient(#0000,#0000);
+  background:var(--grain-paper),var(--pp),var(--crumple),linear-gradient(180deg,#FFFEF9 0%,#FDF9EE 100%);
+  background-size:auto,auto,640px 640px,auto;background-blend-mode:normal,normal,multiply,normal;}
+.leaves>[data-p=grid],.paper-card i[data-p=grid]{--pp:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='19' height='19'%3E%3Cpath d='M0 18.5H19M18.5 0V19' stroke='%23588098' stroke-opacity='.21'/%3E%3C/svg%3E");}
+.leaves>[data-p=dot],.paper-card i[data-p=dot]{--pp:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='19' height='19'%3E%3Ccircle cx='9.5' cy='9.5' r='1.15' fill='%23547084' fill-opacity='.5'/%3E%3C/svg%3E");}
+.leaves>[data-p=line],.paper-card i[data-p=line]{--pp:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29'%3E%3Cpath d='M0 28.5H29' stroke='%23588098' stroke-opacity='.28'/%3E%3C/svg%3E");}
+.leaves>.over{clip-path:polygon(calc(100% - var(--d) - 20000px) -20000px,calc(100% - var(--d) + 20000px) 20000px,calc(100% - var(--d)) 40000px,calc(100% - var(--d) - 40000px) 0);}   /* 접힌 선 왼쪽 아래만 남김 */
+.leaves>.curl{filter:drop-shadow(-1.5px 2px 2px rgba(70,52,36,.3));}
+.curl::before{content:'';position:absolute;inset:0;clip-path:polygon(calc(100% - var(--d)) var(--d),calc(100% - var(--d)) 0,100% var(--d));   /* 접혀 넘어온 종이 뒷면 */
+  background:linear-gradient(225deg,#DCCDB0 calc(var(--d)*.707),#F3EAD8 calc(var(--d)*.707 + min(9px,var(--d)*.25)),#EFE5D1 calc(var(--d)*1.06),#F8F1E2 calc(var(--d)*1.414));}
+.corner{position:absolute;top:0;right:0;z-index:3;width:52px;height:52px;padding:0;border:none;background:none;cursor:pointer;clip-path:polygon(0 0,100% 0,100% 100%);-webkit-tap-highlight-color:transparent;}
+.corner:focus-visible{outline:none;background:rgba(161,90,102,.25);}
+.leaves.peek{--d:40px;}
+@media(hover:hover){.album-open:has(>.corner:hover)>.leaves{--d:42px;}}
+.turning.up>.leaves{transition:--d .82s cubic-bezier(.45,.05,.35,1);}
+.turning .pola-item{transition:translate .3s var(--spring,ease),box-shadow .3s;}   /* 종이가 빠지는 동안 사진은 살짝 들림 */
+.turning.up .pola-item{translate:0 -3px;--l:.4;}
+.paper-name{position:absolute;z-index:3;top:58px;right:15px;font-family:var(--hand);font-size:17px;color:var(--ink2);opacity:0;transition:opacity .35s;pointer-events:none;}
+.paper-name.on{opacity:1;}
+/* 설정의 속지 고르기 · 미리보기 창 */
+.paper-row{display:grid;grid-template-columns:repeat(4,minmax(0,104px));gap:14px;margin:2px 0 26px;}
+.paper-card{position:relative;padding:0;border:none;background:none;font-family:var(--hand);font-size:16px;line-height:1.3;color:var(--ink2);}
+.paper-card i{display:block;aspect-ratio:3/4;margin-bottom:6px;border-radius:2px;box-shadow:0 0 0 1px var(--pencil),0 9px 14px -11px rgba(60,40,30,.7);transition:translate .3s var(--spring,ease),rotate .3s var(--spring,ease);}
+.paper-card:hover i{translate:0 -4px;rotate:-1.5deg;}
+.paper-card.on{color:var(--rose-deep);font-weight:700;}
+.paper-card.on i{box-shadow:0 0 0 2px var(--rose-deep),0 9px 14px -11px rgba(60,40,30,.7);}
+.paper-card.on::after{content:'쓰는 중';position:absolute;top:8px;left:50%;translate:-50%;padding:1px 8px;border-radius:99px;background:var(--rose-deep);color:#fff;font-family:var(--body);font-size:11px;font-weight:700;white-space:nowrap;}
+@media(max-width:500px){.paper-row{grid-template-columns:1fr 1fr;gap:14px 16px;}.paper-card i{aspect-ratio:7/5;}}
+#paper-view .sheet-wrap{width:max(200px,min(100% - 12px,(var(--vh) - 258px)/.84 + 32px));margin-inline:auto;}   /* 눕힌 폰에서도 예시와 버튼이 한 화면에 */
+.paper-demo{padding:18px 16px 14px;}
+.paper-demo .album-canvas{min-height:0;aspect-ratio:10/8.4;pointer-events:none;}
+.paper-demo .pola-item{transform:rotate(var(--r));}
 /* 스티커: 사진과 같은 손동작을 쓰려고 .pola-item 을 겸함. 얇아서 붙어 있을 땐 그림자가 거의 없음 */
 .pola-item.stk{z-index:3;padding:0;background:none;box-shadow:none;transform-origin:50% 50%;pointer-events:none;cursor:default;transition:scale .3s var(--spring,ease),opacity .2s;}   /* 짝꿍 스티커 밑의 내 사진도 잡히게 */
 .pola-item.stk.mine{pointer-events:auto;cursor:grab;}
@@ -1160,6 +1198,9 @@ else if(new URLSearchParams(location.search).has('shell')){
       </div>
       <div class="album-canvas" id="album-canvas"></div>
       <div class="album-empty" id="album-empty" hidden>사진을 붙여서 이 앨범을 채워 보세요</div>
+      <div class="leaves"><div class="under" data-p="grid"></div><div class="over" data-p="plain"></div><div class="curl"></div></div>
+      <span class="paper-name" role="status"></span>
+      <button type="button" class="corner" onclick="turnAlbumPaper()" title="속지 바꾸기" aria-label="속지 바꾸기"></button>
       <div class="pocket" id="pocket" hidden>
         <div class="pocket-head"><span>스티커함</span><button type="button" onclick="showPocket(false)">넣어 두기</button></div>
         <div class="pocket-row" id="pocket-row"></div>
@@ -1242,6 +1283,11 @@ else if(new URLSearchParams(location.search).has('shell')){
           </div>
         </div>
         <p class="set-sub" id="start-msg" role="status" style="color:var(--rose-deep)"></p>
+      </div>
+      <div id="set-paper" hidden>
+        <h3 class="set-h">사진첩 속지</h3>
+        <p class="set-sub">앨범에 까는 종이예요. 누르면 미리 볼 수 있어요. 둘 중 누가 바꿔도 같이 바뀌고, 앨범에서 귀퉁이를 눌러 따로 바꾼 앨범은 그대로예요.</p>
+        <div class="paper-row" id="paper-row"></div>
       </div>
       <h3 class="set-h">글꼴</h3>
       <p class="set-sub">다이어리 손글씨가 전부 이 글꼴로 바뀌어요. 폰·컴퓨터 어디서 열어도 같은 글꼴이에요.</p>
@@ -1336,6 +1382,23 @@ else if(new URLSearchParams(location.search).has('shell')){
       <button type="submit" class="gate-btn">만들기</button>
     </form>
     <div class="day-msg" id="album-new-msg"></div>
+  </div>
+</div>
+<!-- 속지 미리보기: 예시 앨범에 깔아 보고 고름 -->
+<div id="paper-view" class="day-sheet" hidden>
+  <div class="day-card" role="dialog" aria-labelledby="paper-view-h">
+    <button type="button" class="day-close" onclick="closePaperView()" aria-label="닫기">✕</button>
+    <div class="day-title" id="paper-view-h"></div>
+    <div class="day-sub">귀퉁이를 누르면 다음 속지로 넘어가요</div>
+    <div class="sheet-wrap">
+      <div class="album-panel album-open paper-demo" id="paper-demo">
+        <div class="album-canvas" id="paper-demo-canvas" aria-hidden="true"></div>
+        <div class="leaves"><div class="under" data-p="grid"></div><div class="over" data-p="plain"></div><div class="curl"></div></div>
+        <button type="button" class="corner" onclick="turnDemoPaper()" aria-label="속지 바꾸기"></button>
+      </div>
+    </div>
+    <button type="button" class="gate-btn" id="paper-ok" onclick="pickPaper()"></button>
+    <div class="day-msg" id="paper-msg" role="status"></div>
   </div>
 </div>
 <!-- 새 추억 노트: 표지에 적을 이름 + 표지 색 -->
@@ -2345,7 +2408,7 @@ var albumQueue=[];     // 여러 장을 골랐을 때 한 장씩 차례로 배�
 
 async function loadAlbums(){
   if(!sb||!me||!couple){albums=[];albumCounts={};renderShelf();if(openAlbum)closeAlbum(true);return;}
-  var r=await sb.from('albums').select('id,title,cover,sort,created_at').eq('couple_id',couple.id).order('sort').order('created_at');
+  var r=await sb.from('albums').select('id,title,cover,paper,sort,created_at').eq('couple_id',couple.id).order('sort').order('created_at');
   if(r.error) throw r.error;
   var c=await sb.from('photos').select('album_id').eq('couple_id',couple.id).not('album_id','is',null);
   if(c.error) throw c.error;
@@ -2355,7 +2418,10 @@ async function loadAlbums(){
   renderShelf();
   if(openAlbum){
     var still=albums.filter(function(a){return a.id===openAlbum.id;})[0];
-    if(still){openAlbum=still;document.getElementById('album-view-title').textContent=still.title;await loadAlbumPhotos();}
+    if(still){
+      if(paperBusy) still.paper=openAlbum.paper;   // 방금 넘긴 속지가 아직 저장 중
+      openAlbum=still;layPaper(document.getElementById('album-view'),paperOf(still));document.getElementById('album-view-title').textContent=still.title;await loadAlbumPhotos();
+    }
     else closeAlbum(true);   // 짝꿍이 지운 앨범
   }
 }
@@ -2381,13 +2447,14 @@ async function openAlbumBook(a){
   openAlbum=a;albumLoadedFor=null;
   try{await loadAlbumPhotos();}catch(e){console.error('album:',e);}
   // 페이지가 넘어가 자리를 잡으면, 붙어 있던 사진들이 왼쪽에서 한 장씩 샤라락 나타남
-  riffle(1,{content:true,mid:showAlbumView,done:function(release){release();animateAlbumIn();}});
+  riffle(1,{content:true,mid:showAlbumView,done:function(release){release();animateAlbumIn();peekCorner(document.getElementById('album-view'));}});
 }
 function showAlbumView(){
   document.getElementById('album-shelf').hidden=true;
   document.getElementById('album-view').hidden=false;
   document.getElementById('album-view-title').textContent=openAlbum?openAlbum.title:'';
   document.getElementById('header-chapter').textContent='사진첩 · '+(openAlbum?openAlbum.title:'');
+  layPaper(document.getElementById('album-view'),paperOf(openAlbum));
   showPocket(false);
   flyNext='all';
   renderAlbum();
@@ -2912,6 +2979,123 @@ document.getElementById('place-caption').addEventListener('input',function(){
 document.getElementById('place-ok').addEventListener('click',savePlacing);
 document.getElementById('place-cancel').addEventListener('click',cancelPlacing);
 document.getElementById('place-del').addEventListener('click',deletePlacing);
+
+// --- 속지 ---
+// 커플의 기본 속지(couples.album_paper, 설정에서) + 귀퉁이를 넘겨 따로 고른 앨범의 속지(albums.paper, 비어 있으면 기본)
+// 새 속지는 여기와 CSS 의 [data-p] 무늬만 늘리면 됨 (표는 영어 소문자 이름이면 다 받음)
+var PAPERS={plain:'무지',grid:'모눈',dot:'점',line:'줄'};
+var paperBusy=0,paperQ=Promise.resolve();
+function knownPaper(p){return PAPERS[p]?p:'plain';}
+function basePaper(){return knownPaper(couple&&couple.album_paper);}
+function paperOf(a){return a&&a.paper?knownPaper(a.paper):basePaper();}
+function nextPaper(p){var k=Object.keys(PAPERS);return k[(k.indexOf(p)+1)%k.length];}
+function layPaper(panel,p){
+  if(panel.classList.contains('turning')&&panel.dataset.paper===p) return;   // 지금 그 종이로 넘기는 중
+  clearTimeout(panel.turnT);panel.classList.remove('turning','up');panel.querySelector('.leaves').style.cssText='';
+  panel.dataset.paper=p;
+  panel.querySelector('.over').dataset.p=p;panel.querySelector('.under').dataset.p=nextPaper(p);
+  panel.querySelector('.corner').setAttribute('aria-label','속지 바꾸기. 지금은 '+PAPERS[p]);
+}
+// 오른쪽 위 귀퉁이부터 종이가 넘어가고 밑의 p 가 드러남. 넘기는 중이면 false
+function turnPaper(panel,p){
+  if(panel.classList.contains('turning')) return false;
+  if(!canAnimate()){layPaper(panel,p);return true;}
+  var L=panel.querySelector('.leaves'),box=panel.closest('.paper,.day-sheet').getBoundingClientRect();
+  panel.querySelector('.under').dataset.p=panel.dataset.paper=p;
+  L.classList.remove('peek');
+  panel.classList.add('turning','up');
+  // 긴 앨범은 보이는 데까지만 넘김 (안 보이는 아래쪽은 다 넘어간 뒤 한 번에 바뀜)
+  L.style.setProperty('--d',panel.offsetWidth+Math.min(panel.offsetHeight,Math.max(0,box.bottom-panel.getBoundingClientRect().top)+20)+'px');
+  panel.turnT=setTimeout(function(){
+    panel.classList.remove('up');
+    L.style.transition='none';L.style.setProperty('--d','0px');
+    panel.querySelector('.over').dataset.p=p;L.offsetWidth;   // 새 종이가 다 펴진 데서 귀퉁이만 다시 접힘
+    L.style.transition='';
+    L.style.removeProperty('--d');
+    panel.turnT=setTimeout(function(){panel.classList.remove('turning');layPaper(panel,p);},300);
+  },830);
+  return true;
+}
+// 누를 수 있다는 걸 알게 귀퉁이가 한 번 들썩임. 한 번이라도 넘겨 봤으면 그만
+function peekCorner(panel){
+  try{if(localStorage.getItem('corner-used')) return;}catch(e){}
+  var L=panel.querySelector('.leaves');
+  setTimeout(function(){L.classList.add('peek');setTimeout(function(){L.classList.remove('peek');},520);},900);
+}
+function cornerUsed(){try{localStorage.setItem('corner-used','1');}catch(e){}}
+var paperNameT;
+function turnAlbumPaper(){
+  var a=openAlbum,view=document.getElementById('album-view'),old=a&&a.paper,p=nextPaper(paperOf(a));
+  if(!a||!turnPaper(view,p)) return;
+  cornerUsed();
+  a.paper=p===basePaper()?null:p;   // 기본과 같아지면 다시 기본을 따라감
+  var name=view.querySelector('.paper-name');
+  name.textContent=PAPERS[p];name.classList.add('on');
+  clearTimeout(paperNameT);paperNameT=setTimeout(function(){name.classList.remove('on');},2200);
+  paperBusy++;
+  var v=a.paper;
+  paperQ=paperQ.then(function(){return sb.from('albums').update({paper:v}).eq('id',a.id).select('id');}).catch(function(e){return {error:e};}).then(function(r){
+    paperBusy--;
+    if(!r.error&&r.data.length) return;
+    console.error('album paper:',r.error);
+    a.paper=old;
+    (function back(){if(openAlbum===a&&!turnPaper(view,paperOf(a))) setTimeout(back,300);})();   // 아직 넘기는 중이면 다 넘어간 뒤 되돌림
+    showNotice('저장하지 못했어요','인터넷 연결을 확인하고 다시 해주세요.');
+  });
+}
+// 설정: 속지 네 장. 누르면 예시 앨범에 깔아 보여 줌
+var demoPaper='plain';
+function renderPaperSetting(){
+  document.getElementById('set-paper').hidden=!couple;
+  document.getElementById('paper-row').innerHTML=Object.keys(PAPERS).map(function(k){
+    var on=k===basePaper();
+    return '<button type="button" class="paper-card'+(on?' on':'')+'" onclick="openPaperView(\''+k+'\')" aria-label="'+PAPERS[k]+' 속지 미리 보기'+(on?', 쓰는 중':'')+'"><i data-p="'+k+'"></i>'+PAPERS[k]+'</button>';
+  }).join('');
+}
+var DEMO_PICS=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#F7B79B"/><stop offset="1" stop-color="#FBE3C0"/></linearGradient></defs><rect width="900" height="600" fill="url(#a)"/><circle cx="250" cy="250" r="62" fill="#FFF3D6"/><rect y="310" width="900" height="170" fill="#6FA3B8"/><path d="M0 350Q80 338 160 350T320 350 480 350 640 350 800 350 960 350M0 400Q80 388 160 400T320 400 480 400 640 400 800 400 960 400" stroke="#A9CBD4" stroke-width="6" fill="none"/><path d="M0 470Q220 440 450 470T900 465V600H0Z" fill="#EAD2A4"/><g transform="translate(560 545) scale(1.7)"><circle cx="0" cy="-62" r="17" fill="#3a2c2a"/><path d="M-20 0Q-24-46 0-46T20 0Z" fill="#C9646F"/><circle cx="40" cy="-54" r="16" fill="#4b372f"/><path d="M20 0Q18-39 40-39T60 0Z" fill="#5A7FA8"/></g></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 700"><rect width="700" height="700" fill="#F2C9A8"/><path d="M130 700Q130 480 350 480T570 700Z" fill="#FFF6E6"/><path d="M160 200Q60 190 80 380 100 460 180 420ZM540 200Q640 190 620 380 600 460 520 420Z" fill="#C98F5B"/><ellipse cx="350" cy="340" rx="205" ry="195" fill="#FFF6E6"/><path d="M400 160Q545 170 545 330 470 380 420 300Z" fill="#DDA873"/><circle cx="268" cy="325" r="19" fill="#3a2c2a"/><circle cx="432" cy="325" r="19" fill="#3a2c2a"/><circle cx="275" cy="318" r="6" fill="#fff"/><circle cx="439" cy="318" r="6" fill="#fff"/><ellipse cx="350" cy="396" rx="33" ry="24" fill="#3a2c2a"/><path d="M350 420V446M350 446Q318 476 286 450M350 446Q382 476 414 450" fill="none" stroke="#3a2c2a" stroke-width="10" stroke-linecap="round"/><path d="M328 462Q350 524 372 462Z" fill="#E8837F"/><path d="M180 540Q350 610 520 540" fill="none" stroke="#C9646F" stroke-width="30" stroke-linecap="round"/><circle cx="350" cy="592" r="22" fill="#F2C93E"/></svg>'];
+function openPaperView(k){
+  var cv=document.getElementById('paper-demo-canvas');
+  if(!cv.firstChild) cv.innerHTML=[[4,3,42,-4,1],[53,17,42,3,2]].map(function(p,i){
+    return '<div class="pola-item tape-'+p[4]+'" style="left:'+p[0]+'%;top:'+p[1]+'%;--w:'+p[2]+'%;--r:'+p[3]+'deg"><div class="pola-img"><img alt="" src="data:image/svg+xml,'+encodeURIComponent(DEMO_PICS[i])+'"></div><div class="pola-cap">'+['겨울 바다','산책'][i]+'</div></div>';
+  }).join('')+[['heart',38,48,14,14],['star',50,4,13,-14],['moon',10,76,13,-16],['flower',36,80,11,8]].map(function(p){
+    return '<div class="pola-item stk" style="left:'+p[1]+'%;top:'+p[2]+'%;--w:'+p[3]+'%;--r:'+p[4]+'deg"><img alt="" src="'+stickerImg(p[0])+'"></div>';
+  }).join('');
+  demoPaper=k;
+  layPaper(document.getElementById('paper-demo'),k);
+  document.getElementById('paper-msg').textContent='';
+  document.getElementById('paper-view').hidden=false;
+  renderPaperView();
+  pop(document.querySelector('#paper-view .day-card'),{translate:'0 14px',opacity:0});
+  peekCorner(document.getElementById('paper-demo'));
+}
+function renderPaperView(){
+  var on=demoPaper===basePaper(),ok=document.getElementById('paper-ok');
+  document.getElementById('paper-view-h').textContent=PAPERS[demoPaper]+' 속지';
+  ok.textContent=on?'지금 쓰고 있어요':'이 속지로 바꾸기';ok.disabled=on;
+}
+function turnDemoPaper(){
+  var p=nextPaper(demoPaper);
+  if(!turnPaper(document.getElementById('paper-demo'),p)) return;
+  cornerUsed();
+  demoPaper=p;renderPaperView();
+}
+function closePaperView(){document.getElementById('paper-view').hidden=true;}
+async function pickPaper(){
+  var ok=document.getElementById('paper-ok'),p=demoPaper;
+  if(!couple||ok.disabled) return;
+  ok.disabled=true;
+  var r;try{r=await sb.from('couples').update({album_paper:p}).eq('id',couple.id).select('id');}catch(e){r={error:e};}
+  if(r.error||!r.data.length){
+    console.error('album paper:',r.error);
+    ok.disabled=false;document.getElementById('paper-msg').textContent='저장하지 못했어요. 다시 해주세요.';
+    return;
+  }
+  couple.album_paper=p;
+  renderPaperSetting();
+  if(openAlbum) layPaper(document.getElementById('album-view'),paperOf(openAlbum));
+  closePaperView();
+}
 
 // --- 새 앨범 · 앨범 지우기 ---
 var newCover='rose';
@@ -3660,7 +3844,7 @@ function showTab(name){
     if(on) document.getElementById('header-chapter').textContent=t.textContent;
   });
   currentTab=name;
-  if(name==='settings'){renderFontPicker();renderStartSetting();}
+  if(name==='settings'){renderFontPicker();renderStartSetting();renderPaperSetting();}
   document.getElementById('page-num').textContent=(PAGE_ORDER.indexOf(name)+1)+' / '+PAGE_ORDER.length;
   scrollBookTop();
 }
@@ -3819,7 +4003,7 @@ var OVERLAYS=[
   ['notice',closeNotice],['ask',function(){if(window.__askClose)window.__askClose();}],
   ['photo-view',closePhotoView],['day-sheet',closeDay],['album-new',closeNewAlbum],
   ['film-view',closeFilm],['film-shelf',closeFilmShelf],['film-note',closeFilmNote],
-  ['memo-view',closeMemoView],['memo-editor',closeMemoEditor],['note-new',closeNewNote]
+  ['memo-view',closeMemoView],['memo-editor',closeMemoEditor],['note-new',closeNewNote],['paper-view',closePaperView]
 ];
 function shownOverlay(){return OVERLAYS.filter(function(o){return !document.getElementById(o[0]).hidden;})[0];}
 // 알림 묻는 창(push-ask)은 꼭 대답하게 Esc 로는 안 닫음
@@ -4001,7 +4185,7 @@ function renderCoupleHeader(){
   document.getElementById('cover-tabs').hidden=!me;   // 로그인 전에는 표지에 책갈피가 없음
   renderFilmBtn();
   renderDday();
-  renderStartSetting();
+  renderStartSetting();renderPaperSetting();
   annivCheck();
   if(!couple){el.innerHTML='';return;}
   var myNick=(myProfile&&myProfile.nickname)||'나';
