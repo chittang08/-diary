@@ -10,6 +10,7 @@
 --   entries               : 하루 한 줄 기록 + 기분 (한 사람당 하루 하나)
 --   photos                : 사진 정보 (파일은 Storage 'photos' 버킷에 저장). 날짜 사진 또는 앨범 사진
 --   albums                : 사진첩의 앨범(작은 책) 한 권
+--   stickers              : 앨범 사진 위에 붙인 스티커 (붙인 사람만 옮기고 뗌)
 --   messages              : 대화 페이지에서 둘이 주고받는 메시지 (고치기·지우기 없음)
 --   plans                 : 달력 날짜의 약속 한 줄 (둘 다 적고 지움, 고치기 없음)
 --   push_subscriptions    : 알림 받을 기기 (Web Push 구독 정보)
@@ -91,6 +92,22 @@ create table public.photos (
 );
 create index photos_couple_date_idx on public.photos (couple_id, taken_on desc);
 create index photos_album_idx on public.photos (album_id) where album_id is not null;
+
+create table public.stickers (
+  id          uuid primary key default gen_random_uuid(),
+  couple_id   uuid not null references public.couples(id) on delete cascade,
+  album_id    uuid not null references public.albums(id) on delete cascade,
+  author_id   uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  kind        text not null check (kind ~ '^[a-z]{1,20}$'),   -- 그림 종류 (index.html 의 STICKERS)
+  pos_x       real not null check (pos_x >= 0 and pos_x <= 1),
+  pos_y       real not null check (pos_y >= 0 and pos_y <= 20),
+  rot         real not null default 0 check (rot between -180 and 180),
+  size        real not null default 1 check (size between 0.6 and 3),
+  created_at  timestamptz not null default now()
+);
+create index stickers_album_idx on public.stickers (album_id, created_at);
+create index stickers_couple_idx on public.stickers (couple_id);
+create index stickers_author_idx on public.stickers (author_id);
 
 create table public.messages (
   id          uuid primary key default gen_random_uuid(),
@@ -462,6 +479,9 @@ revoke truncate, trigger, references, update on public.plans from authenticated;
 grant update (p256dh, auth)                on public.push_subscriptions to authenticated;
 revoke all on public.day_lines from anon, authenticated;
 grant select on public.day_lines to authenticated;
+revoke all on public.stickers from anon, authenticated;
+grant select, delete on public.stickers to authenticated;
+grant insert (id, couple_id, album_id, kind, pos_x, pos_y, rot, size), update (pos_x, pos_y, rot, size) on public.stickers to authenticated;   -- 붙인 사람·시간은 서버가 채움
 grant insert (couple_id, line_date, body), update (body) on public.day_lines to authenticated;   -- 쓴 사람·시간은 서버가 채움, 날짜는 못 바꿈
 
 -- 메시지는 읽기와 보내기만. 보낼 때는 커플·내용만 정할 수 있어서 보낸 사람·시간은 서버가 채움 (위조 불가)
@@ -508,6 +528,7 @@ alter table public.notebooks            enable row level security;
 alter table public.memories             enable row level security;
 alter table public.messages             enable row level security;
 alter table public.plans                enable row level security;
+alter table public.stickers             enable row level security;
 alter table public.day_lines            enable row level security;
 alter table public.couple_join_attempts enable row level security;   -- 규칙 없음 = 함수 말고는 아무도 못 봄
 alter table public.push_keys            enable row level security;   -- 규칙 없음 = 서버 함수 말고는 아무도 못 봄
@@ -642,6 +663,23 @@ create policy "photos: 내 사진 수정" on public.photos
 create policy "photos: 내 사진 삭제" on public.photos
   for delete to authenticated
   using (uploader_id = auth.uid() and couple_id = public.my_couple_id());
+
+-- stickers: 둘 다 보기, 붙인 사람만 옮기고 떼기. 우리 앨범에만
+create policy "stickers: 커플이 보기" on public.stickers
+  for select to authenticated using (couple_id = (select public.my_couple_id()));
+create policy "stickers: 내가 붙이기" on public.stickers
+  for insert to authenticated
+  with check (
+    couple_id = public.my_couple_id() and author_id = auth.uid()
+    and exists (select 1 from public.albums a where a.id = album_id and a.couple_id = public.my_couple_id())
+  );
+create policy "stickers: 내 것 옮기기" on public.stickers
+  for update to authenticated
+  using (author_id = auth.uid() and couple_id = public.my_couple_id())
+  with check (author_id = auth.uid() and couple_id = public.my_couple_id());
+create policy "stickers: 내 것 떼기" on public.stickers
+  for delete to authenticated
+  using (author_id = auth.uid() and couple_id = public.my_couple_id());
 
 -- push_subscriptions: 내 기기만
 create policy "push: 내 기기 보기" on public.push_subscriptions
