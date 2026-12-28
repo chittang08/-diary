@@ -505,9 +505,10 @@ body.cover-on{overflow:hidden;}
 .day-msg{font-size:12.5px;color:var(--red);margin-top:10px;min-height:1em;line-height:1.5;}
 .day-msg.ok{color:var(--green);}
 .ask{z-index:8100;}   /* 다른 창과 로그인·연결 화면(8000) 위에 뜸 (거기서도 탈퇴를 물어봄) */
+#notice{z-index:9100;}   /* 표지(9000) 위에도 뜸 (짝꿍이 탈퇴했다는 안내) */
 .ask-card{width:min(340px,100%);padding:26px 20px 20px;text-align:center;}
 .ask-card .day-title{padding-right:0;}
-.ask-card .day-sub{margin:6px 0 0;}
+.ask-card .day-sub{margin:6px 0 0;word-break:keep-all;}
 .ask-actions{display:flex;gap:14px;margin-top:22px;padding:0 4px;}
 .notice-mark{width:36px;height:36px;margin:0 auto 10px;border:2px solid var(--plan-red);border-radius:52% 46% 50% 48%/46% 54% 46% 54%;transform:rotate(-5deg);
   font-family:var(--hand);font-size:23px;font-weight:700;line-height:32px;color:var(--plan-red);}   /* 빨간 펜으로 그린 ! */
@@ -3593,6 +3594,7 @@ function chatListen(){
   chatFor=id;
   chatChannel=id?sb.channel('chat-'+id)
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'couple_id=eq.'+id},function(p){if(chatAdd(p.new)&&p.new.sender_id!==me.id) chatToast(p.new);})
+    .on('broadcast',{event:'left'},refreshFromServer)   // 짝꿍이 방금 탈퇴함: 신호만 믿지 않고 서버에서 다시 확인
     .subscribe():null;
 }
 // older=true 면 지금 보이는 것보다 옛날 대화를 위에 이어 붙임
@@ -4175,9 +4177,23 @@ async function startSolo(){
 function enterDiary(){
   if(isGateShown()&&!isCoverShown()) riffle(1,{mid:function(){showGateSection(null);}});
   else showGateSection(null);
+  try{
+    if(partner) localStorage.setItem('paired',couple.id);
+    else if(localStorage.getItem('paired')===couple.id) partnerLeft();
+  }catch(e){}
   setTimeout(maybeShowFilm,700);   // 다이어리가 보인 다음 (돌아올 때마다 불려도 한 주에 한 번만 뜸)
 }
 
+// 짝꿍이 탈퇴함: 책을 덮고 표지 위에 한 번 알려 줌. 짝꿍이 있었는지는 기기마다 기억함(paired = 커플 id)
+var leftTimer=null;
+function partnerLeft(){
+  clearTimeout(leftTimer);
+  if(!me||!couple||partner) return;
+  if(flipping||isOverlayShown()){leftTimer=setTimeout(partnerLeft,500);return;}   // 쓰던 글이 날아가지 않게 열린 창이 닫힌 뒤에
+  if(!isCoverShown()){closeBook();leftTimer=setTimeout(partnerLeft,500);return;}
+  try{localStorage.removeItem('paired');}catch(e){}
+  showNotice('짝꿍이 탈퇴했어요','내 기록은 그대로 남아 있어요. 새 짝꿍을 초대하면 이 기록을 같이 보게 돼요.');
+}
 function renderCoupleHeader(){
   var el=document.getElementById('header-couple');
   document.getElementById('btn-logout').hidden=!me;
@@ -4368,7 +4384,8 @@ async function loadCouple(){
   if(c.error) throw c.error;
   couple=c.data;
   var members=await sb.from('couple_members').select('user_id').eq('couple_id',couple.id);
-  var partnerId=(members.data||[]).map(function(m){return m.user_id;}).filter(function(id){return id!==me.id;})[0];
+  if(members.error) throw members.error;   // 못 불러온 걸 짝꿍이 없는 걸로 알면 탈퇴했다고 잘못 알려 줌
+  var partnerId=members.data.map(function(m){return m.user_id;}).filter(function(id){return id!==me.id;})[0];
   if(partnerId){
     var pp=await sb.from('profiles').select('id,nickname').eq('id',partnerId).maybeSingle();
     partner=pp.data||{id:partnerId,nickname:'짝꿍'};
@@ -4508,6 +4525,7 @@ async function deleteAccount(){
     alert('탈퇴하지 못했어요. 인터넷 연결을 확인하고 다시 해주세요.');
     return;
   }
+  if(chatChannel) chatChannel.send({type:'broadcast',event:'left'}).catch(function(){});   // 켜 둔 짝꿍 화면이 바로 알게. 못 가도 짝꿍이 다음에 열 때 알게 됨
   try{await sb.auth.signOut({scope:'local'});}catch(e){}   // 계정은 이미 없으니 이 기기 세션만 정리
   me=null;couple=null;partner=null;myProfile=null;justCreated=false;
   setAuthMode('login');
