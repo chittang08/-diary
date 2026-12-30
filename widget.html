@@ -174,7 +174,7 @@ function pad(n){return (n<10?'0':'')+n;}
 function keyOf(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 function todayKey(){return keyOf(new Date());}
 function dayMs(k){return Date.UTC(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10));}
-// 기념일: functions/notify-anniversary 의 milestone() 과 같은 규칙 (index.html ddayMilestones 와도 같게 유지). 아니면 null
+// 기념일: functions/notify-anniversary/reminders.ts 의 milestone() 과 같은 규칙 (index.html ddayMilestones 와도 같게 유지). 아니면 null
 function milestone(start,day){
   var out=[],n=Math.round((dayMs(day)-dayMs(start))/864e5)+1;
   if(n>0&&((n<=1000&&n%100===0)||n%1000===0)) out.push(n+'일');

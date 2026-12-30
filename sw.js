@@ -5,7 +5,7 @@ function diaryWindows(){return self.clients.matchAll({type:'window',includeUncon
 
 self.addEventListener('install',function(){self.skipWaiting();});   // 새 버전이 바로 적용되게 (캐시를 안 쓰니 안전)
 
-// 알림 종류(tag): 'chat' = 새 메시지, 'joined' = 짝꿍이 초대 코드로 연결됨, 'anniv' = 오늘이 기념일 (아침 8시)
+// 알림 종류(tag): 'chat' = 새 메시지, 'joined' = 짝꿍이 초대 코드로 연결됨, 'anniv-날짜' = 그 날짜의 기념일 알림 (당일과 미리, 아침 8시)
 self.addEventListener('push',function(e){
   var d={};
   try{d=e.data.json();}catch(err){}

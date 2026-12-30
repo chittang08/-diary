@@ -4241,7 +4241,34 @@ function ddayMilestones(start,today){
   return today<=end?ms.filter(function(m){return m[1]<=end;}):ms.slice(0,6);
 }
 function ddayScrollEnd(el){el.classList.toggle('at-end',el.scrollTop+el.clientHeight>=el.scrollHeight-2);}
-// 기념일 아침 8시(한국 시간) 알림. 폰·브라우저는 서버(functions/notify-anniversary)가 푸시로 보내지만
+// 아래 두 함수는 functions/notify-anniversary/reminders.ts 와 같은 규칙과 글: 한쪽을 고치면 다른 쪽도 고치고 tests/anniversary.test.mjs 돌리기.
+// 오늘 알릴 기념일을 가까운 순으로. {label:'1주년', date:그 날짜, before:남은 기간(당일은 '')} 셋은 늘 같이 다녀서 다른 기념일 것과 안 섞임
+function annivReminders(start,today){
+  if(today<start) return [];
+  var out=[],add=function(k,before){
+    var label=ddayMilestones(start,k).filter(function(m){return m[1]===k;}).map(function(m){return m[0];}).join('·');
+    if(label) out.push({label:label,date:k,before:before});
+  };
+  add(today,'');add(dKey(dKeyMs(today)+7*864e5),'일주일');add(dKey(dKeyMs(today)+14*864e5),'2주');
+  var y=+today.slice(0,4),m=+today.slice(5,7)-1,d=+today.slice(8,10);
+  var lastOf=function(mm){return new Date(Date.UTC(y,mm+1,0)).getUTCDate();};
+  [[1,'한 달'],[3,'3개월'],[6,'6개월']].forEach(function(p){
+    // 보통 하루지만, 오늘이 월말이면 여럿일 수 있음 (2월 28일 = 3월 28·29·30·31일의 한 달 전)
+    for(var t=d,end=d===lastOf(m)?lastOf(m+p[0]):Math.min(d,lastOf(m+p[0]));t<=end;t++) add(dKey(Date.UTC(y,m+p[0],t)),p[1]);
+  });
+  return out;
+}
+var ANNIV_TIPS={'6개월':'그날 뭐 할지 천천히 얘기해 봐요.','3개월':'가고 싶은 곳을 같이 골라 봐요.','한 달':'달력에 약속을 미리 적어 둬요.','2주':'선물이나 편지를 준비하기 좋은 때예요.'};
+// 하루에 하나만: 제일 가까운 기념일이 제목, 같은 날 겹친 나머지는 본문 끝에 자기 날짜와 함께
+function annivMessage(start,list){
+  var a=list[0],md=function(k){return (+k.slice(5,7))+'월 '+(+k.slice(8,10))+'일';},dow='일월화수목금토'[new Date(dKeyMs(a.date)).getUTCDay()]+'요일',title,body;
+  if(!a.before){title='오늘은 우리 '+a.label+' ♥';body=start.replace(/-/g,'.')+'부터 함께한 지 '+a.label+'이 됐어요. 오늘을 다이어리에 남겨 봐요.';}
+  else if(a.before==='일주일'){title='일주일 뒤면 우리 '+a.label+' ♥';body='다음 주 '+dow+', '+md(a.date)+'이에요. 그날 약속은 정했나요?';}
+  else{title='우리 '+a.label+'까지 '+a.before+' ♥';body=md(a.date)+' '+dow+'이에요. '+ANNIV_TIPS[a.before];}
+  list.slice(1).forEach(function(r){body+=' '+r.label+'('+md(r.date)+')도 '+r.before+' 남았어요.';});
+  return {title:title,body:body,tag:'anniv-'+a.date};
+}
+// 기념일 당일과 6개월·3개월·1개월·2주·1주 전 아침 8시(한국 시간) 알림. 폰·브라우저는 서버(functions/notify-anniversary)가 푸시로 보내지만
 // 컴퓨터용 프로그램(Electron)은 푸시를 못 받아서 여기서 윈도우 알림을 직접 띄움: 켜 두면 8시에, 꺼져 있었으면 그날 처음 켤 때. 기기마다 하루 한 번
 var annivTimer=null;
 function annivCheck(){
@@ -4251,15 +4278,25 @@ function annivCheck(){
   var next=Date.UTC(kst.getUTCFullYear(),kst.getUTCMonth(),kst.getUTCDate(),8-9);   // 오늘 한국 시간 8시
   if(kst.getUTCHours()>=8){
     next+=864e5;
-    var labels=ddayMilestones(couple.started_on,today).filter(function(m){return m[1]===today;}).map(function(m){return m[0];}).join('·');
+    var list=annivReminders(couple.started_on,today).filter(function(r){return !r.before||partner;});   // 짝꿍이 없으면 당일만 (서버와 같음)
     var seen=null;try{seen=localStorage.getItem('anniv-shown');}catch(e){}
-    if(labels&&seen!==today){
+    if(list.length&&seen!==today){
       try{localStorage.setItem('anniv-shown',today);}catch(e){}
-      var n=new Notification('오늘은 우리 '+labels+' ♥',{body:couple.started_on.replace(/-/g,'.')+'부터 함께한 지 '+labels+'이 됐어요. 오늘을 다이어리에 남겨 봐요.',icon:'icon-192.png',tag:'anniv-'+today});
+      var msg=annivMessage(couple.started_on,list);
+      var n=new Notification(msg.title,{body:msg.body,icon:'icon-192.png',tag:msg.tag});
       n.onclick=function(){window.focus();};
     }
   }
-  annivTimer=setTimeout(annivCheck,next-Date.now()+1000);   // 다음 8시에 다시 (켜 둔 채로 며칠 지나도)
+  annivTimer=setTimeout(annivWake,next-Date.now()+1000);   // 다음 8시에 다시 (켜 둔 채로 며칠 지나도)
+}
+// 8시에 깨어남. 며칠씩 켜 둔 사이 짝꿍이 시작한 날을 바꿨을 수 있어서 서버에서 다시 보고 알림 (못 물어보면 알던 날짜로)
+async function annivWake(){
+  var c=couple;
+  if(sb&&c){
+    var r=await sb.from('couples').select('started_on').eq('id',c.id).maybeSingle();
+    if(r.data) c.started_on=r.data.started_on;
+  }
+  annivCheck();
 }
 function ddayFmt(k){return k.replace(/-/g,'.')+' ('+CAL_DOW_KO[new Date(dKeyMs(k)).getUTCDay()]+')';}
 function renderDday(){
