@@ -6,7 +6,7 @@
 -- 구조
 --   profiles              : 사용자 닉네임 (가입하면 자동 생성)
 --   couples               : 커플 다이어리 한 권 (초대 코드로 두 사람 연결)
---   couple_members        : 다이어리에 속한 사람 (최대 2명, 한 사람은 한 커플만)
+--   couple_members        : 다이어리에 속한 사람 (최대 2명). 지금 다이어리는 한 사람당 한 권, 덮인 것(closed_at)은 지난 다이어리로 남음
 --   entries               : 하루 한 줄 기록 + 기분 (한 사람당 하루 하나)
 --   photos                : 사진 정보 (파일은 Storage 'photos' 버킷에 저장). 날짜 사진 또는 앨범 사진
 --   albums                : 사진첩의 앨범(작은 책) 한 권
@@ -20,6 +20,7 @@
 -- 보안
 --   - 모든 테이블과 사진은 "같은 커플인 두 사람"만 읽고 쓸 수 있음 (RLS)
 --   - 로그인 안 한 사람(anon)은 테이블·함수에 아예 접근 권한이 없음
+--   - 짝꿍을 바꾸거나 한쪽이 탈퇴하면 다이어리가 덮임: 둘 다 읽기만, 새 짝꿍은 못 봄 (tests/change-partner.test.mjs)
 --   - 수정은 바꿔도 되는 칸만 열어 둠 (예: 커플은 사귄 날만)
 --   - 초대 코드는 15분 안에 5번 틀리면 잠시 잠김, 둘이 연결되면 바로 무효화(null)
 -- =====================================================================
@@ -41,15 +42,21 @@ create table public.couples (
   invite_code  text unique,                            -- 기본값은 아래 generate_invite_code() 에서 지정. 둘이 연결되면 null (무효화)
   started_on   date,                                   -- 사귄 날 (D-day 계산용)
   album_paper  text not null default 'plain' check (album_paper ~ '^[a-z]{1,20}$'),   -- 사진첩 기본 속지 (index.html 의 PAPERS)
-  created_at   timestamptz not null default now()
+  created_at   timestamptz not null default now(),
+  closed_by    uuid references auth.users(id) on delete set null   -- 짝꿍 바꾸기로 이 다이어리를 덮은 사람 (탈퇴로 덮였으면 null)
 );
+create index couples_closed_by_idx on public.couples (closed_by) where closed_by is not null;
 
 create table public.couple_members (
   couple_id  uuid not null references public.couples(id) on delete cascade,
-  user_id    uuid not null unique references auth.users(id) on delete cascade,
+  user_id    uuid not null references auth.users(id) on delete cascade,
   joined_at  timestamptz not null default now(),
+  closed_at  timestamptz,                              -- 비어 있으면 지금 다이어리, 있으면 지난 다이어리 (읽기만)
+  nickname   text,                                     -- 덮일 때의 이름 (그 뒤에 바꾼 별명은 서로 모르게)
   primary key (couple_id, user_id)
 );
+create unique index couple_members_one_open on public.couple_members (user_id) where closed_at is null;   -- 지금 다이어리는 한 사람당 한 권
+create index couple_members_user_idx on public.couple_members (user_id);
 
 create table public.entries (
   id          uuid primary key default gen_random_uuid(),
@@ -198,12 +205,20 @@ create index couple_join_attempts_idx on public.couple_join_attempts (user_id, a
 
 -- ---------- 도우미 함수 ----------
 
--- 지금 로그인한 사람의 커플 id (없으면 null)
+-- 지금 로그인한 사람의 지금 다이어리 (없으면 null). 쓰기 규칙은 모두 이것만 봐서, 지난 다이어리는 저절로 읽기 전용이 됨
 create or replace function public.my_couple_id()
 returns uuid
 language sql stable security definer set search_path = public
 as $$
-  select couple_id from public.couple_members where user_id = auth.uid()
+  select couple_id from public.couple_members where user_id = auth.uid() and closed_at is null
+$$;
+-- 지난 다이어리까지 내 다이어리 전부. 읽기 규칙과 내 사진·내 추억 지우기에 씀.
+-- 규칙 안에서 (select ...) 로 감싸지 말 것: 자기 표를 다시 보는 규칙(photos 올리기)과 만나면 무한 반복 오류가 남
+create or replace function public.my_couple_ids()
+returns uuid[]
+language sql stable security definer set search_path = public
+as $$
+  select array_agg(couple_id) from public.couple_members where user_id = auth.uid()
 $$;
 
 -- '오늘'은 한국 시간 기준 (서버 시계는 UTC). 지난 날 잠금 규칙은 kst_today() - 1 (한국 시간 어제까지 허용, 해외 시차 포함)
@@ -213,11 +228,11 @@ language sql stable set search_path = public
 as $$ select (now() at time zone 'Asia/Seoul')::date $$;
 
 -- 하루 한 줄: 그날 내가 썼나 / 짝꿍이 썼나 (글 내용은 안 알려 줌). 규칙 안에서 같은 표를 다시 보면 무한 반복이라 함수로 뺌
-create or replace function public.my_line_on(d date)
+create or replace function public.my_line_on(c uuid, d date)
 returns boolean
 language sql stable security definer set search_path = public
 as $$
-  select exists (select 1 from day_lines where couple_id = my_couple_id() and line_date = d and author_id = auth.uid())
+  select exists (select 1 from day_lines where couple_id = c and line_date = d and author_id = auth.uid())
 $$;
 create or replace function public.partner_line_on(d date)
 returns boolean
@@ -328,7 +343,7 @@ begin
   if auth.uid() is null then
     raise exception '로그인이 필요해요';
   end if;
-  if exists (select 1 from public.couple_members where user_id = auth.uid()) then
+  if public.my_couple_id() is not null then
     raise exception '이미 커플 다이어리에 연결되어 있어요';
   end if;
 
@@ -349,7 +364,7 @@ begin
   if auth.uid() is null then
     raise exception '로그인이 필요해요';
   end if;
-  if exists (select 1 from public.couple_members where user_id = auth.uid()) then
+  if public.my_couple_id() is not null then
     raise exception '이미 커플 다이어리에 연결되어 있어요';
   end if;
 
@@ -391,8 +406,39 @@ begin
 end
 $$;
 
+-- ---------- 짝꿍 바꾸기 ----------
+
+-- 다이어리를 덮음: 둘 다 읽기만 하게 됨 (초대 코드는 연결될 때 이미 없어졌음). 이름은 덮일 때 것으로 남김 (그 뒤에 바꾼 별명은 서로 모르게)
+create or replace function public.close_couple(cid uuid)
+returns void
+language sql security definer set search_path = public
+as $$
+  update public.couple_members m set closed_at = now(), nickname = p.nickname
+  from public.profiles p where p.id = m.user_id and m.couple_id = cid and m.closed_at is null;
+  update public.couples set closed_by = auth.uid() where id = cid;
+$$;
+
+-- 짝꿍 바꾸기: 지금 다이어리를 덮고 나옴. 짝꿍이 먼저 덮었으면 할 일이 없으니 조용히 끝남
+create or replace function public.leave_couple()
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare cid uuid := public.my_couple_id();
+begin
+  if auth.uid() is null then
+    raise exception '로그인이 필요해요';
+  end if;
+  perform 1 from public.couples where id = cid for update;   -- 둘이 동시에 눌러도 한 명씩
+  if public.my_couple_id() is null then return; end if;
+  if not exists (select 1 from public.couple_members where couple_id = cid and user_id <> auth.uid()) then
+    raise exception '연결된 짝꿍이 없어요';
+  end if;
+  perform public.close_couple(cid);
+end
+$$;
+
 -- 탈퇴: 내 계정과 내 기록·사진 정보가 지워짐 (연결된 표는 cascade).
--- 짝꿍이 남으면 다이어리는 유지되고 새 초대 코드를 줌. 혼자였다면 다이어리도 지움.
+-- 짝꿍이 남으면 다이어리는 덮이고 짝꿍은 읽기만 함. 아무도 안 남은 다이어리는 지움.
 -- (사진 파일 자체는 앱이 my_photo_files() 목록을 받아 Storage API 로 먼저 지움. DB 에서는 직접 못 지움)
 create or replace function public.my_photo_files()
 returns text[]
@@ -406,7 +452,7 @@ create or replace function public.delete_my_account()
 returns void
 language plpgsql security definer set search_path = public
 as $$
-declare uid uuid := auth.uid(); cid uuid; remaining int;
+declare uid uuid := auth.uid(); cids uuid[]; cid uuid := public.my_couple_id();
 begin
   if uid is null then
     raise exception '로그인이 필요해요';
@@ -418,19 +464,16 @@ begin
   if exists (select 1 from storage.objects where bucket_id = 'photos' and owner_id = uid::text) then
     raise exception '아직 지워지지 않은 사진 파일이 있어요';
   end if;
-  select couple_id into cid from public.couple_members where user_id = uid;
+  select array_agg(couple_id) into cids from public.couple_members where user_id = uid;
+  perform 1 from public.couples where id = any(cids) order by id for update;   -- 둘이 동시에 탈퇴해도 빈 다이어리가 안 남게
+  if exists (select 1 from public.couple_members where couple_id = cid and user_id <> uid and closed_at is null) then
+    perform public.close_couple(cid);
+  end if;
 
   delete from auth.users where id = uid;
 
-  if cid is not null then
-    select count(*) into remaining from public.couple_members where couple_id = cid;
-    if remaining = 0 then
-      delete from public.couples where id = cid;
-    else
-      update public.couples set invite_code = public.generate_invite_code()
-      where id = cid and invite_code is null;
-    end if;
-  end if;
+  delete from public.couples c where c.id = any(cids)
+    and not exists (select 1 from public.couple_members m where m.couple_id = c.id);
 end
 $$;
 
@@ -505,10 +548,15 @@ grant  execute on function public.save_push_subscription(text, text, text) to au
 grant  execute on function public.create_couple()          to authenticated;
 grant  execute on function public.join_couple(text)        to authenticated;
 grant  execute on function public.my_couple_id()           to authenticated;   -- RLS 규칙 안에서 쓰임
+revoke execute on function public.my_couple_ids()          from public, anon;
+grant  execute on function public.my_couple_ids()          to authenticated;   -- 마찬가지
+revoke execute on function public.leave_couple()           from public, anon;
+grant  execute on function public.leave_couple()           to authenticated;
+revoke execute on function public.close_couple(uuid)       from public, anon, authenticated;   -- 위 두 함수 안에서만
 revoke execute on function public.kst_today()              from public, anon;
 grant  execute on function public.kst_today()              to authenticated;   -- RLS 규칙 안에서 쓰임
-revoke execute on function public.my_line_on(date), public.partner_line_on(date), public.sealed_line_dates(date, date) from public, anon;
-grant  execute on function public.my_line_on(date), public.partner_line_on(date), public.sealed_line_dates(date, date) to authenticated;
+revoke execute on function public.my_line_on(uuid, date), public.partner_line_on(date), public.sealed_line_dates(date, date) from public, anon;
+grant  execute on function public.my_line_on(uuid, date), public.partner_line_on(date), public.sealed_line_dates(date, date) to authenticated;
 -- 트리거·기본값 전용 함수는 직접 못 부르게
 revoke execute on function public.handle_new_user()        from public, anon, authenticated;
 revoke execute on function public.touch_updated_at()       from public, anon, authenticated;
@@ -547,18 +595,18 @@ create policy "profiles: 내 것 수정" on public.profiles
 
 -- couples: 내 커플만 보기/수정 (사귄 날). 생성·연결은 위 함수로만.
 create policy "couples: 내 커플 보기" on public.couples
-  for select to authenticated using (id = public.my_couple_id());
+  for select to authenticated using (id = any(public.my_couple_ids()));
 create policy "couples: 내 커플 수정" on public.couples
   for update to authenticated
   using (id = public.my_couple_id()) with check (id = public.my_couple_id());
 
 -- couple_members: 내 커플 구성원만 보기
 create policy "members: 내 커플 보기" on public.couple_members
-  for select to authenticated using (couple_id = public.my_couple_id());
+  for select to authenticated using (couple_id = any(public.my_couple_ids()));
 
 -- entries: 둘 다 보기, 쓴 사람만 수정·삭제
 create policy "entries: 커플이 보기" on public.entries
-  for select to authenticated using (couple_id = public.my_couple_id());
+  for select to authenticated using (couple_id = any(public.my_couple_ids()));
 create policy "entries: 내가 쓰기" on public.entries
   for insert to authenticated
   with check (couple_id = public.my_couple_id() and author_id = auth.uid());
@@ -572,7 +620,7 @@ create policy "entries: 내 글 삭제" on public.entries
 
 -- plans(약속): 둘이 같이 하는 약속이라 둘 다 보고 지움. 적을 때는 내 이름으로만
 create policy "plans: 커플이 보기" on public.plans
-  for select to authenticated using (couple_id = public.my_couple_id());
+  for select to authenticated using (couple_id = any(public.my_couple_ids()));
 create policy "plans: 내가 적기" on public.plans
   for insert to authenticated
   with check (couple_id = public.my_couple_id() and author_id = auth.uid());
@@ -582,8 +630,8 @@ create policy "plans: 커플이 지우기" on public.plans
 -- day_lines(하루 한 줄): 짝꿍 글은 나도 쓴 날이나, 짝꿍이 넣은 지 24시간이 지난 뒤에만 보임
 create policy "day_lines: 내 글, 열린 짝꿍 글" on public.day_lines
   for select to authenticated
-  using (couple_id = public.my_couple_id()
-         and (author_id = auth.uid() or public.my_line_on(line_date) or created_at <= now() - interval '24 hours'));
+  using (couple_id = any(public.my_couple_ids())
+         and (author_id = auth.uid() or public.my_line_on(couple_id, line_date) or created_at <= now() - interval '24 hours'));
 -- 새로 쓰는 건 한국 시간 어제부터 (해외 시차로 하루 앞까지). 짝꿍이 먼저 쓴 날에는 언제든 답할 수 있음
 create policy "day_lines: 내가 쓰기" on public.day_lines
   for insert to authenticated
@@ -600,7 +648,7 @@ create policy "day_lines: 열리기 전 내 글 고치기" on public.day_lines
 
 -- albums: 둘이 같이 쓰는 사진첩이라 둘 다 만들고 고치고 지움
 create policy "albums: 커플이 보기" on public.albums
-  for select to authenticated using (couple_id = public.my_couple_id());
+  for select to authenticated using (couple_id = any(public.my_couple_ids()));
 create policy "albums: 커플이 만들기" on public.albums
   for insert to authenticated
   with check (couple_id = public.my_couple_id() and created_by = auth.uid());
@@ -612,12 +660,12 @@ create policy "albums: 커플이 삭제" on public.albums
 
 -- notebooks / memories: 노트는 둘이 만들고 봄. 추억은 쓴 사람만 지움
 create policy "notebooks: 커플이 보기" on public.notebooks
-  for select to authenticated using (couple_id = public.my_couple_id());
+  for select to authenticated using (couple_id = any(public.my_couple_ids()));
 create policy "notebooks: 커플이 만들기" on public.notebooks
   for insert to authenticated
   with check (couple_id = public.my_couple_id() and created_by = auth.uid());
 create policy "memories: 커플이 보기" on public.memories
-  for select to authenticated using (couple_id = public.my_couple_id());
+  for select to authenticated using (couple_id = any(public.my_couple_ids()));
 create policy "memories: 내가 쓰기" on public.memories
   for insert to authenticated
   with check (
@@ -632,18 +680,18 @@ create policy "memories: 내가 쓰기" on public.memories
           and (storage.foldername(o.name))[1] = public.my_couple_id()::text))
   );
 create policy "memories: 내 추억 지우기" on public.memories
-  for delete to authenticated using (author_id = auth.uid() and couple_id = public.my_couple_id());
+  for delete to authenticated using (author_id = auth.uid() and couple_id = any(public.my_couple_ids()));
 
 -- messages: 둘 다 보기, 보내기는 자기 이름으로만
 create policy "messages: 커플이 보기" on public.messages
-  for select to authenticated using (couple_id = public.my_couple_id());
+  for select to authenticated using (couple_id = any(public.my_couple_ids()));
 create policy "messages: 내가 보내기" on public.messages
   for insert to authenticated
   with check (couple_id = public.my_couple_id() and sender_id = auth.uid());
 
 -- photos: 둘 다 보기, 올린 사람만 수정·삭제. 경로는 우리 커플 폴더만, 연결 기록·앨범도 우리 커플 것만
 create policy "photos: 커플이 보기" on public.photos
-  for select to authenticated using (couple_id = public.my_couple_id());
+  for select to authenticated using (couple_id = any(public.my_couple_ids()));
 create policy "photos: 내가 올리기" on public.photos
   for insert to authenticated
   with check (
@@ -664,11 +712,11 @@ create policy "photos: 내 사진 수정" on public.photos
   );
 create policy "photos: 내 사진 삭제" on public.photos
   for delete to authenticated
-  using (uploader_id = auth.uid() and couple_id = public.my_couple_id());
+  using (uploader_id = auth.uid() and couple_id = any(public.my_couple_ids()));
 
 -- stickers: 둘 다 보기, 붙인 사람만 옮기고 떼기. 우리 앨범에만
 create policy "stickers: 커플이 보기" on public.stickers
-  for select to authenticated using (couple_id = (select public.my_couple_id()));
+  for select to authenticated using (couple_id = any(public.my_couple_ids()));
 create policy "stickers: 내가 붙이기" on public.stickers
   for insert to authenticated
   with check (
@@ -705,13 +753,13 @@ on conflict (id) do update
 
 create policy "storage: 커플 사진 보기" on storage.objects
   for select to authenticated
-  using (bucket_id = 'photos' and (storage.foldername(name))[1] = public.my_couple_id()::text);
+  using (bucket_id = 'photos' and (storage.foldername(name))[1] = any(public.my_couple_ids()::text[]));
 create policy "storage: 커플 사진 올리기" on storage.objects
   for insert to authenticated
   with check (bucket_id = 'photos' and (storage.foldername(name))[1] = public.my_couple_id()::text);
 create policy "storage: 내 사진 파일 삭제" on storage.objects   -- 파일 삭제는 올린 사람 본인만
   for delete to authenticated
-  using (bucket_id = 'photos' and (storage.foldername(name))[1] = public.my_couple_id()::text and owner = auth.uid());
+  using (bucket_id = 'photos' and (storage.foldername(name))[1] = any(public.my_couple_ids()::text[]) and owner = auth.uid());
 
 
 -- ---------- 실시간 반영 (Realtime) ----------
