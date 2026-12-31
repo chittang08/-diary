@@ -165,6 +165,8 @@ class Query {
   select() { return this; }
   not(c) { this.f.push((r) => r[c] !== null); return this; }
   eq(c, v) { this.f.push((r) => r[c] === v); return this; }
+  neq(c, v) { this.f.push((r) => r[c] !== v); return this; }
+  is(c, v) { this.f.push((r) => (r[c] ?? null) === v); return this; }
   in(c, v) { this.f.push((r) => v.includes(r[c])); return this; }
   maybeSingle() { this.one = true; return this; }
   upsert(row) { this.op = "upsert"; this.row = row; return this; }
@@ -183,7 +185,7 @@ class Query {
     }).then(ok, no);
   }
 }
-fake.client = { from: (t) => new Query(t) };
+fake.client = { from: (t) => new Query(t), auth: { getUser: async (id) => ({ data: { user: { id } } }) } };   // 시험에서는 토큰 = 사용자 id
 fake.send = async (sub, payload, opts) => {
   if (fake.fail[sub.endpoint]) throw Object.assign(new Error("push"), { statusCode: fake.fail[sub.endpoint] });
   fake.pushes.push({ to: sub.endpoint, ...JSON.parse(payload), ttl: opts.TTL });
@@ -198,6 +200,7 @@ registerHooks({
   },
 });
 globalThis.Deno = { env: { get: () => "시험" }, serve: (h) => { fake.handler = h; } };
+await import("../supabase/functions/notify-message/index.ts"); const notifyMessage = fake.handler;
 await import("../supabase/functions/notify-anniversary/index.ts");
 
 const GCM = "https://fcm.googleapis.com/";
@@ -314,4 +317,20 @@ test("폰: 안 읽은 다른 기념일 알림은 그대로 남고, 같은 기념
   for (const day of ["2027-09-25", "2027-09-30", "2027-10-11"]) await runAt(prevDay(day) + "T23:00:00Z");
   for (const p of fake.pushes.filter((p) => p.to.endsWith("a1"))) { let w; on.push({ data: { json: () => p }, waitUntil: (x) => { w = x; } }); await w; }
   assert.deepEqual([...tray.values()], ["우리 300일까지 2주 ♥", "우리 1주년까지 3개월 ♥"]);
+});
+
+test("서버: 덮인 다이어리에는 기념일도 메시지도 연결 소식도 안 감", async () => {
+  const call = async (user, body) => (await notifyMessage(new Request("https://x", { method: "POST", headers: { Authorization: "Bearer " + user }, body: JSON.stringify(body) }))).json();
+  const at = new Date().toISOString(), close = (id) => fake.db.couple_members.filter((m) => m.couple_id === id).forEach((m) => { m.closed_at = at; });
+  reset(); couple("A", "2026-12-30", ["a1", "a2"]); couple("B", "2026-12-30", ["a1", "b2"]);
+  Object.assign(fake.db, { profiles: [{ id: "a1", nickname: "하나" }], messages: [{ id: "old", couple_id: "A", sender_id: "a1", body: "예전" }, { id: "new", couple_id: "B", sender_id: "a1", body: "지금" }] });
+  fake.db.couple_members.forEach((m) => { m.joined_at = m.user_id === "a1" ? at : "2026-01-01"; });
+  close("A");
+  assert.deepEqual(await call("a1", { message_id: "old" }), { sent: 0 });
+  assert.deepEqual(await call("a1", { message_id: "new" }), { sent: 1 });
+  assert.deepEqual(await call("a1", { joined: true }), { sent: 1 });
+  assert.deepEqual([...new Set(fake.pushes.map((p) => p.to))], [GCM + "b2"]);
+  close("B"); fake.pushes = [];
+  await runAt("2027-12-29T23:00:00Z"); await runAt("2027-12-22T23:00:00Z");
+  assert.equal(fake.pushes.length, 0); assert.equal(fake.db.anniversary_pushes.length, 0);
 });

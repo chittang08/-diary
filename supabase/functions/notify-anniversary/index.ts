@@ -27,9 +27,10 @@ Deno.serve(async () => {
     const { data: k } = await admin.from("push_keys").select("public_key,private_key").maybeSingle();   // notify-message 가 처음 만든 열쇠
     let sent = 0, couplesSent = 0;
     for (const c of due) {
-      const { data: members, error: memberError } = await admin.from("couple_members").select("user_id").eq("couple_id", c.id);
+      const { data: members, error: memberError } = await admin.from("couple_members").select("user_id").eq("couple_id", c.id).is("closed_at", null);
       if (memberError) { console.error("members:", memberError); continue; }   // 못 불러온 걸 혼자인 걸로 알면 안 됨
-      // 미리 알림은 둘이 연결돼 있을 때만. 짝꿍이 탈퇴했거나 아직 안 들어왔으면 당일만
+      if (!members.length) continue;   // 덮인 다이어리 (짝꿍을 바꿨거나 탈퇴함)
+      // 미리 알림은 둘이 연결돼 있을 때만. 짝꿍이 아직 안 들어왔으면 당일만
       const list = c.list.filter((r) => !r.before || members.length === 2);
       if (!list.length) continue;
       // 오늘 기록을 새로 넣은 쪽만 보냄 (cron 이 두 번 불리거나 누가 따로 불러도 한 번만)

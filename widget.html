@@ -194,7 +194,7 @@ async function load(){
     var s=(await sb.auth.getSession()).data.session;
     me=s?s.user:null;
     if(!me){couple=null;showMsg('다이어리에서 로그인해 주세요',true);return;}
-    var mem=await sb.from('couple_members').select('couple_id').eq('user_id',me.id).maybeSingle();
+    var mem=await sb.from('couple_members').select('couple_id').eq('user_id',me.id).is('closed_at',null).maybeSingle();
     if(mem.error) throw mem.error;
     if(!mem.data){couple=null;showMsg('다이어리를 먼저 시작해 주세요',true);return;}
     var y=viewY,m=viewM,first=keyOf(new Date(y,m,1)),last=keyOf(new Date(y,m+1,0));

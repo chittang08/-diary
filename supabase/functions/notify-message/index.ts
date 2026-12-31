@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
     if (joined) {
       // 짝꿍 연결 알림: 방금(10분 안) 초대 코드로 들어온 사람만, 먼저 와 있던 짝꿍에게 보낼 수 있음
       // (아무 때나 반복해서 불러 짝꿍에게 알림을 퍼붓지 못하게)
-      const { data: mine } = await admin.from("couple_members").select("couple_id,joined_at").eq("user_id", user.id).maybeSingle();
+      const { data: mine } = await admin.from("couple_members").select("couple_id,joined_at").eq("user_id", user.id).is("closed_at", null).maybeSingle();
       if (!mine || Date.now() - Date.parse(mine.joined_at) > 10 * 60 * 1000) return json({ sent: 0 });
       const { data: others } = await admin.from("couple_members").select("user_id,joined_at").eq("couple_id", mine.couple_id).neq("user_id", user.id);
       ids = (others || []).filter((m) => Date.parse(m.joined_at) <= Date.parse(mine.joined_at)).map((m) => m.user_id);
@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
     } else {
       const { data: msg } = await admin.from("messages").select("couple_id,sender_id,body").eq("id", message_id).maybeSingle();
       if (!msg || msg.sender_id !== user.id) return json({ error: "내가 보낸 메시지가 아니에요" }, 403);
-      const { data: others } = await admin.from("couple_members").select("user_id").eq("couple_id", msg.couple_id).neq("user_id", user.id);
+      const { data: others } = await admin.from("couple_members").select("user_id").eq("couple_id", msg.couple_id).neq("user_id", user.id).is("closed_at", null);   // 덮인 다이어리의 옛 메시지로 예전 짝꿍을 부르지 못하게
       ids = (others || []).map((m) => m.user_id);
       message = { title: prof?.nickname || "다이어리", body: msg.body.slice(0, 120), tag: "chat" };
     }

@@ -6,7 +6,7 @@
 
 ## Global Constraints
 - 문구는 승인된 초안 그대로. 화면은 폰·태블릿·컴퓨터 모두.
-- 실제 DB·서버 함수·계정으로 시험하지 않는다. 실행: `node --test tests/` (`@electric-sql/pglite` 가 없으면 DB 시험은 건너뜀).
+- 실제 DB·서버 함수·계정으로 시험하지 않는다. 실행: `node --test "tests/*.test.mjs"` (`@electric-sql/pglite` 가 없으면 DB 시험은 건너뜀).
 - 공개(main 병합, DB 변경, 함수 배포, 약관)는 사용자 말을 따로 받는다. 순서는 DB → 함수 → 앱.
 - DB 변경은 `supabase/change-partner.sql` 에 두고, 이것을 실행한 결과가 `schema.sql` 과 같아야 한다.
 
