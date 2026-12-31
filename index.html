@@ -113,6 +113,18 @@ body{background-color:var(--desk);color:var(--ink);font-family:var(--body);font-
 .close-book{font-family:var(--hand);font-size:14px;color:var(--ink2);background:rgba(255,253,245,.6);border:1px dashed rgba(70,55,42,.24);
   border-radius:8px;padding:3px 10px;transition:all .2s ease;}
 .close-book:hover{background:#FFFCF3;color:var(--rose-deep);border-color:rgba(191,110,126,.5);}
+/* 지난 다이어리: 읽기만 됨. 쓰는 버튼을 여기서 한꺼번에 숨기고, 진짜로 막는 건 서버 규칙(my_couple_id) */
+.past-bar{display:none;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:9px 12px;border:1.4px dashed rgba(161,90,102,.5);border-radius:8px;background:rgba(246,227,180,.45);font-family:var(--hand);font-size:15px;color:var(--ink);word-break:keep-all;}
+.past .past-bar{display:flex;}
+.past-bar .close-book{flex:none;}
+#past-shelf{margin-bottom:18px;}
+.past :is(.plan-add,.plan-del,#album-shelf .album-add,.album-tools,#album-view .corner,#album-view .curl,#note-shelf-panel .album-add,.chat-form,.chat-bell,.cal-pop){display:none;}
+.past .plan-card:has(.plan-list:empty){display:none;}
+.past .memo-plus{visibility:hidden;}
+.past #album-view .leaves{--d:0px;}
+.past .album-empty{font-size:0;}
+.past .album-empty::after{content:'비어 있어요';font-size:16px;}
+.past .chat-msgs:empty::before{content:'주고받은 대화가 없어요';}
 .header-couple{font-family:var(--hand);font-size:15px;color:var(--rose-deep);margin-top:4px;}
 .header-couple .code{font-family:var(--hand);font-size:16px;letter-spacing:.16em;cursor:pointer;text-decoration:none;
   color:var(--rose-deep);background:rgba(246,201,210,.5);padding:0 6px;border-radius:4px;}
@@ -508,7 +520,7 @@ body.cover-on{overflow:hidden;}
 #notice{z-index:9100;}   /* 표지(9000) 위에도 뜸 (짝꿍이 탈퇴했다는 안내) */
 .ask-card{width:min(340px,100%);padding:26px 20px 20px;text-align:center;}
 .ask-card .day-title{padding-right:0;}
-.ask-card .day-sub{margin:6px 0 0;word-break:keep-all;}
+.ask-card .day-sub{margin:6px 0 0;word-break:keep-all;color:var(--ink2);}
 .ask-actions{display:flex;gap:14px;margin-top:22px;padding:0 4px;}
 .notice-mark{width:36px;height:36px;margin:0 auto 10px;border:2px solid var(--plan-red);border-radius:52% 46% 50% 48%/46% 54% 46% 54%;transform:rotate(-5deg);
   font-family:var(--hand);font-size:23px;font-weight:700;line-height:32px;color:var(--plan-red);}   /* 빨간 펜으로 그린 ! */
@@ -622,7 +634,7 @@ body.cover-on{overflow:hidden;}
 .fc-name{display:flex;align-items:center;gap:6px;height:22px;font-size:13px;font-weight:700;color:var(--rose-deep);}
 .fc-name small{font-size:12px;font-weight:400;color:var(--ink3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .fc-on{font-size:12px;font-weight:700;color:#fff;background:var(--rose-deep);border-radius:99px;padding:1px 8px;visibility:hidden;}
-.font-card[aria-checked="true"] .fc-on{visibility:visible;}
+.font-card[aria-checked="true"] .fc-on{visibility:inherit;}
 .fc-text,.fc-t,.fc-b{display:block;}
 .fc-t{font-size:27px;line-height:24px;height:24px;font-weight:700;}
 .fc-b{font-size:20px;line-height:29px;margin-top:5px;min-height:87px;white-space:pre-wrap;word-break:keep-all;}
@@ -1137,6 +1149,7 @@ else if(new URLSearchParams(location.search).has('shell')){
       <button class="close-book" id="btn-logout" onclick="signOut()" hidden>로그아웃</button>
     </div>
   </div>
+  <div class="past-bar"><span>지난 다이어리 · 읽기만 돼요</span><button type="button" class="close-book" onclick="openPast()">내 다이어리로 →</button></div>
 
   <div class="pages">
   <!-- 캘린더 -->
@@ -1290,6 +1303,11 @@ else if(new URLSearchParams(location.search).has('shell')){
         <p class="set-sub">앨범에 까는 종이예요. 누르면 미리 볼 수 있어요. 둘 중 누가 바꿔도 같이 바뀌고, 앨범에서 귀퉁이를 눌러 따로 바꾼 앨범은 그대로예요.</p>
         <div class="paper-row" id="paper-row"></div>
       </div>
+      <div id="set-past" hidden>
+        <h3 class="set-h">지난 다이어리</h3>
+        <p class="set-sub">예전 짝꿍과 쓴 다이어리예요. 읽기만 되고, 지금 짝꿍에게는 안 보여요.</p>
+        <div class="shelf" id="past-shelf"></div>
+      </div>
       <h3 class="set-h">글꼴</h3>
       <p class="set-sub">다이어리 손글씨가 전부 이 글꼴로 바뀌어요. 폰·컴퓨터 어디서 열어도 같은 글꼴이에요.</p>
       <p class="set-sub" id="font-msg" role="status" style="color:var(--rose-deep)"></p>
@@ -1304,6 +1322,7 @@ else if(new URLSearchParams(location.search).has('shell')){
     <button type="button" class="gate-link" onclick="openNickSet(false)">별명 바꾸기</button>
     <a class="gate-link" href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>
     <a class="gate-link" href="terms.html" target="_blank" rel="noopener">이용약관</a>
+    <button type="button" class="gate-link" id="btn-change" onclick="changePartner()" hidden>짝꿍 바꾸기</button>
     <button type="button" class="gate-link account-delete" onclick="deleteAccount()">탈퇴하기</button>
   </div>
   </div>
@@ -1540,7 +1559,7 @@ else if(new URLSearchParams(location.search).has('shell')){
 
     <section id="gate-loading">
       <div class="gate-title">잠깐만요…</div>
-      <p class="gate-sub">우리의 다이어리를 펼치는 중이에요.</p>
+      <p class="gate-sub" id="gate-loading-sub">우리의 다이어리를 펼치는 중이에요.</p>
     </section>
 
     <section id="gate-auth" hidden>
@@ -1593,10 +1612,11 @@ else if(new URLSearchParams(location.search).has('shell')){
     </section>
 
     <section id="gate-couple" hidden>
-      <div class="gate-title">짝꿍과 연결하기</div>
-      <p class="gate-sub"><b id="gate-nick"></b>님, 다이어리를 새로 만들거나<br>짝꿍이 준 초대 코드를 입력해 주세요.</p>
+      <div class="gate-title" id="gate-couple-title"></div>
+      <p class="gate-sub" id="gate-first"><b id="gate-nick"></b>님, 다이어리를 새로 만들거나<br>짝꿍이 준 초대 코드를 입력해 주세요.</p>
+      <p class="gate-sub" id="gate-again">새 다이어리를 만들거나<br>새 짝꿍이 준 초대 코드를 입력해 주세요.<br>예전 기록은 설정의 지난 다이어리에 있어요.</p>
       <button type="button" class="gate-btn" id="btn-create">새 다이어리 만들기</button>
-      <div class="gate-or">또는 짝꿍이 이미 만들었다면</div>
+      <div class="gate-or" id="gate-or"></div>
       <form id="join-form">
         <input id="join-code" type="text" placeholder="초대 코드 6자리" maxlength="6" autocomplete="off" style="text-transform:uppercase;letter-spacing:0.2em;text-align:center;">
         <button type="submit" class="gate-btn ghost">연결하기</button>
@@ -1776,10 +1796,11 @@ async function signPaths(paths){
   if(r.error) throw r.error;
   (r.data||[]).forEach(function(x){if(x.signedUrl&&x.path) photoUrlCache[x.path]={url:x.signedUrl,exp:Date.now()+SIGN_SECS*1000};});
 }
+function sameDiary(cid){return !!couple&&couple.id===cid;}   // 불러오는 사이 지난 다이어리를 펼치거나 돌아왔으면 옛 답을 버리려고
 async function loadMonthPhotos(){
   if(!sb||!me||!couple){monthPhotos={};monthMoods={};monthPlans={};monthLines={};monthSealed={};renderMonthPhotos();if(openDayKey)renderDaySheet();return;}
   // 지역 그릇에 다 담은 뒤 한 번에 바꿔 끼움 (시작할 때 불러오기가 두 번 겹쳐도 사진이 두 번 담기지 않게)
-  var y=calYear,mo=calMonth,photos={},moods={},plans={};
+  var y=calYear,mo=calMonth,cid=couple.id,photos={},moods={},plans={};
   var first=calKey(new Date(calYear,calMonth,1)),last=calKey(new Date(calYear,calMonth+1,0));
   var qs=await Promise.all([
     sb.from('photos').select('id,storage_path,taken_on,uploader_id,caption')
@@ -1805,7 +1826,7 @@ async function loadMonthPhotos(){
     p.url=(photoUrlCache[p.storage_path]||{}).url;
     (photos[p.taken_on]=photos[p.taken_on]||[]).push(p);
   });
-  if(y!==calYear||mo!==calMonth) return;   // 그사이 다른 달로 넘겼으면 버림
+  if(y!==calYear||mo!==calMonth||!sameDiary(cid)) return;   // 그사이 다른 달이나 다른 다이어리로 넘겼으면 버림
   monthPhotos=photos;monthMoods=moods;monthPlans=plans;monthLines=qs[3].lines;monthSealed=qs[3].sealed;
   renderMonthPhotos();
   if(openDayKey) renderDaySheet();
@@ -1936,7 +1957,7 @@ var lineSig='',lineRun=0,lineQuery=0,lineBusy=false;   // 지금 그려 둔 모�
 async function fetchLines(first,last){
   var qs=await Promise.all([
     sb.from('day_lines').select('author_id,line_date,body,created_at').eq('couple_id',couple.id).gte('line_date',first).lte('line_date',last),
-    sb.rpc('sealed_line_dates',{p_from:first,p_to:last})
+    pastId?{data:[]}:sb.rpc('sealed_line_dates',{p_from:first,p_to:last})   // 이 함수는 지금 다이어리만 봄
   ]);
   if(qs[0].error) throw qs[0].error;
   if(qs[1].error) throw qs[1].error;
@@ -1974,12 +1995,12 @@ function lineState(){
   var key=openDayKey;
   if(!me||!couple||!key) return null;
   var d=monthLines[key]||{},mine=d[me.id]||'',yours=partner&&d[partner.id]||'',sealed=!mine&&!!monthSealed[key];
-  var solo=!partner&&isSolo(),recent=key>=lockBefore()&&key<=calKey(new Date());
+  var past=!!pastId,solo=!partner&&(past||isSolo()),recent=!past&&key>=lockBefore()&&key<=calKey(new Date());
   var opens=mine?Date.parse(d.at)+LINE_WAIT:0,aged=mine&&Date.now()>=opens;
-  var view=mine?(yours?'open':lineEdit?'write':solo||aged?'open':lineOut?'mine':'shut')
-    :yours&&!lineEdit?'open':yours||recent||sealed?'write':'';
+  var view=mine?(yours||past?'open':lineEdit?'write':solo||aged?'open':lineOut?'mine':'shut')
+    :yours&&(past||!lineEdit)?'open':yours||recent||sealed?'write':'';
   if(!view) return null;
-  var o={key:key,view:view,mine:mine,yours:yours,sealed:sealed,solo:solo,opens:opens,canEdit:!mine||!yours&&(solo?recent:!aged),
+  var o={key:key,view:view,mine:mine,yours:yours,sealed:sealed,solo:solo,past:past,opens:opens,canEdit:!past&&(!mine||!yours&&(solo?recent:!aged)),
     who:nickOf(me.id),whose:partner?nickOf(partner.id):'짝꿍',moods:[moodOf(key,me.id),partner?moodOf(key,partner.id):null]};
   o.sig=JSON.stringify(o);
   return o;
@@ -2037,8 +2058,9 @@ function drawLine(o,view){
     ta.oninput();
     if(keep&&keep.focus){ta.focus();ta.setSelectionRange(keep.a,keep.b);}
   }else{
-    one(o.who,o.mine||'아직 안 썼어요',!o.mine);
-    if(!o.solo) one(o.whose,o.yours||(partner?'아직 안 썼어요':'아직 안 왔어요'),!o.yours);
+    var none=o.past?'안 썼어요':'아직 안 썼어요';
+    one(o.who,o.mine||none,!o.mine);
+    if(!o.solo) one(o.whose,o.yours||(partner?none:'아직 안 왔어요'),!o.yours);
   }
   if(view==='write'||o.canEdit){
     var go=add(let_,'button','ln-go',view==='write'?'적기':o.mine?'고치기':'나도 적기');
@@ -2147,8 +2169,8 @@ function renderDaySheet(){
   document.getElementById('day-title').textContent=d.getFullYear()+'년 '+(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+CAL_DOW_KO[d.getDay()]+')';
   var list=monthPhotos[openDayKey]||[];
   // 지난 날짜 중 빈 날에 사진 붙이기는 유료 플랜용으로 막음 (DB 규칙 "photos: 내가 올리기"에서도 막음)
-  var locked=openDayKey<lockBefore()&&!list.length;
-  document.getElementById('day-sub').textContent=list.length?'사진 '+list.length+'장':locked?'지난 날이라 사진은 붙일 수 없어요':'아직 붙인 사진이 없어요';
+  var locked=!!pastId||openDayKey<lockBefore()&&!list.length;
+  document.getElementById('day-sub').textContent=list.length?'사진 '+list.length+'장':pastId?'붙인 사진이 없어요':locked?'지난 날이라 사진은 붙일 수 없어요':'아직 붙인 사진이 없어요';
   var wrap=document.getElementById('day-photos');
   wrap.innerHTML='';
   list.forEach(function(p,i){
@@ -2218,7 +2240,7 @@ function renderMood(){
   box.hidden=!(me&&couple&&openDayKey);
   if(box.hidden) return;
   var key=openDayKey,mine=moodOf(key,me.id)||{},today=calKey(new Date());
-  var past=key<lockBefore();   // 지난 날 기분은 보기만 (유료 플랜용, DB 트리거 entries_mood_today_only 에서도 막음)
+  var past=!!pastId||key<lockBefore();   // 지난 날 기분은 보기만 (유료 플랜용, DB 트리거 entries_mood_today_only 에서도 막음)
   document.getElementById('mood-label').textContent=key===today?'오늘의 기분':'이날의 기분';
   var shapes=document.getElementById('mood-shapes'),colors=document.getElementById('mood-colors');
   shapes.hidden=colors.hidden=past;
@@ -2241,8 +2263,9 @@ function renderMood(){
     s.insertAdjacentHTML('beforeend',moodSvg(x[0].shape,x[0].color));
     pl.appendChild(s);
   });
-  if(past&&!mine.shape){var n=document.createElement('span');n.textContent='지난 날이라 기분은 붙일 수 없어요';pl.appendChild(n);}
+  if(past&&!pastId&&!mine.shape){var n=document.createElement('span');n.textContent='지난 날이라 기분은 붙일 수 없어요';pl.appendChild(n);}
   pl.hidden=!pl.childNodes.length;
+  if(pastId) box.hidden=pl.hidden;
 }
 document.getElementById('day-mood').addEventListener('click',function(e){
   var b=e.target.closest('button');
@@ -2255,7 +2278,7 @@ document.getElementById('day-mood').addEventListener('click',function(e){
 });
 // 화면엔 바로 반영하고, 저장은 차례대로 (빠르게 여러 번 눌러도 같은 날 줄이 두 개 생기지 않게)
 function saveMood(shape,color){
-  var key=openDayKey,mood=shape?shape+':'+(color||''):null;
+  var key=openDayKey,cid=couple.id,mood=shape?shape+':'+(color||''):null;
   dayStamp=shape?key:null;
   var day=monthMoods[key]=monthMoods[key]||{},prev=day[me.id];
   day[me.id]={id:prev&&prev.id,shape:shape,color:shape?color:null};
@@ -2265,7 +2288,7 @@ function saveMood(shape,color){
     if(!id&&!mood) return;
     // 지울 때도 줄은 남기고 mood 만 비움 (같은 줄에 쓰일 한 줄 기록을 날리지 않게)
     var r=id?await sb.from('entries').update({mood:mood}).eq('id',id)
-            :await sb.from('entries').insert({couple_id:couple.id,entry_date:key,mood:mood}).select('id').single();
+            :await sb.from('entries').insert({couple_id:cid,entry_date:key,mood:mood}).select('id').single();
     if(r.error) throw r.error;
     if(!id&&cur) cur.id=r.data.id;
   }).catch(function(err){
@@ -2304,9 +2327,9 @@ async function prepImage(file){
   if(file.size>10*1024*1024) return null;
   return {blob:file,type:file.type||'image/jpeg',ext:(file.name.split('.').pop()||'jpg').toLowerCase()};
 }
-// Storage 'photos' 버킷의 {커플id}/{prefix}… 에 올리고 경로를 돌려줌
-async function uploadImage(prefix,img){
-  var path=couple.id+'/'+prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'.'+img.ext;
+// Storage 'photos' 버킷의 {커플id}/{prefix}… 에 올리고 경로를 돌려줌. cid 는 저장을 시작할 때의 다이어리 (올리는 사이 지난 다이어리를 펼쳐도 그대로)
+async function uploadImage(cid,prefix,img){
+  var path=cid+'/'+prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'.'+img.ext;
   var up=await sb.storage.from('photos').upload(path,img.blob,{contentType:img.type,upsert:false});
   if(up.error) throw up.error;
   return path;
@@ -2320,6 +2343,7 @@ var uploading=false;
 async function uploadPhotos(key,files){
   if(!sb||!me||!couple||uploading) return;
   uploading=true;
+  var cid=couple.id;
   var input=document.getElementById('day-file'),label=document.getElementById('day-add-text');
   input.disabled=true;
   var ok=0,fail=0;
@@ -2328,8 +2352,8 @@ async function uploadPhotos(key,files){
     try{
       var img=await prepImage(files[i]);
       if(!img) throw new Error('too-big');
-      var path=await uploadImage(key+'_',img);
-      var ins=await sb.from('photos').insert({couple_id:couple.id,uploader_id:me.id,storage_path:path,taken_on:key});
+      var path=await uploadImage(cid,key+'_',img);
+      var ins=await sb.from('photos').insert({couple_id:cid,uploader_id:me.id,storage_path:path,taken_on:key});
       if(ins.error){removeImages([path]);throw ins.error;}
       ok++;
     }catch(err){console.error('upload:',err);fail++;}
@@ -2356,16 +2380,18 @@ async function deletePhoto(p){
 }
 
 // --- 지우기 전에 묻기: 브라우저 기본 확인창은 환경에 따라 막히거나 문구를 못 바꿔서 직접 만듦 ---
-function askConfirm(sub,title){
+// 버튼을 눌러 고르면 true/false, 바깥이나 Esc 로 그냥 닫으면 null
+function askConfirm(sub,title,yesText,noText){
   return new Promise(function(res){
     var el=document.getElementById('ask'),yes=document.getElementById('ask-yes'),no=document.getElementById('ask-no');
     document.getElementById('ask-title').textContent=title||'진짜 삭제할거야..?';
     document.getElementById('ask-sub').textContent=sub||'';
+    yes.textContent=yesText||'응, 지울래';no.textContent=noText||'아니, 그냥 둘래';
     el.hidden=false;no.focus();
     function done(v){el.hidden=true;yes.removeEventListener('click',y);no.removeEventListener('click',n);el.removeEventListener('click',bg);res(v);}
-    function y(){done(true);}function n(){done(false);}function bg(e){if(e.target===el)done(false);}
+    function y(){done(true);}function n(){done(false);}function bg(e){if(e.target===el)done(null);}
     yes.addEventListener('click',y);no.addEventListener('click',n);el.addEventListener('click',bg);
-    window.__askClose=n;   // Esc 로 닫을 때
+    window.__askClose=function(){done(null);};   // Esc 로 닫을 때
   });
 }
 // 알려 주기만 하는 경고창
@@ -2409,10 +2435,12 @@ var albumQueue=[];     // 여러 장을 골랐을 때 한 장씩 차례로 배�
 
 async function loadAlbums(){
   if(!sb||!me||!couple){albums=[];albumCounts={};renderShelf();if(openAlbum)closeAlbum(true);return;}
-  var r=await sb.from('albums').select('id,title,cover,paper,sort,created_at').eq('couple_id',couple.id).order('sort').order('created_at');
+  var cid=couple.id;
+  var r=await sb.from('albums').select('id,title,cover,paper,sort,created_at').eq('couple_id',cid).order('sort').order('created_at');
   if(r.error) throw r.error;
-  var c=await sb.from('photos').select('album_id').eq('couple_id',couple.id).not('album_id','is',null);
+  var c=await sb.from('photos').select('album_id').eq('couple_id',cid).not('album_id','is',null);
   if(c.error) throw c.error;
+  if(!sameDiary(cid)) return;
   var counts={};   // 다 센 뒤 한 번에 바꿔 끼움 (불러오기가 겹쳐도 두 번 세지 않게)
   c.data.forEach(function(p){counts[p.album_id]=(counts[p.album_id]||0)+1;});
   albums=r.data||[];albumCounts=counts;
@@ -2560,7 +2588,7 @@ function renderAlbum(){
 }
 var POLA_HTML='<div class="pola-img"><img alt=""></div><div class="pola-cap"></div>';
 function makePola(p,W,pw,i){
-  var el=document.createElement('div'),d=defaultPos(i,W,pw),mine=!!me&&p.uploader_id===me.id;
+  var el=document.createElement('div'),d=defaultPos(i,W,pw),own=!!me&&p.uploader_id===me.id,mine=own&&!pastId;
   el.photo=p;el.pos={x:p.pos_x==null?d.x:p.pos_x,y:p.pos_y==null?d.y:p.pos_y,rot:p.rot||0,size:p.size||1};
   el.className='pola-item tape-'+(tapeIndex(p.id)+1)+(mine?' mine':'');
   el.innerHTML=POLA_HTML;
@@ -2569,6 +2597,12 @@ function makePola(p,W,pw,i){
   el.title=nickOf(p.uploader_id);
   if(mine) handsOn(el,'내 사진'+(p.caption?' '+p.caption:''));
   else el.addEventListener('click',function(){if(!placing) openPhotoView(p);});
+  if(own&&!mine){   // 지난 다이어리: 옮기지는 못하고 지울 수만 있음
+    var del=document.createElement('button');
+    del.type='button';del.className='day-del';del.title='이 사진 지우기';del.setAttribute('aria-label','이 사진 지우기');del.textContent='✕';
+    del.onclick=function(e){e.stopPropagation();deleteAlbumPhoto(p);};
+    el.appendChild(del);
+  }
   drawPola(el);
   return el;
 }
@@ -2678,7 +2712,7 @@ function stickerImg(kind){
     '<path d="'+all+'" fill="none" stroke="#3A332D" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g></svg>');
 }
 function makeSticker(s){
-  var el=document.createElement('div'),img=document.createElement('img'),mine=!!me&&s.author_id===me.id;
+  var el=document.createElement('div'),img=document.createElement('img'),mine=!!me&&s.author_id===me.id&&!pastId;
   el.sticker=s;el.pos={x:s.pos_x,y:s.pos_y,rot:s.rot||0,size:s.size||1};
   el.className='pola-item stk'+(mine?' mine':'');
   img.src=stickerImg(s.kind);img.alt=mine?'':STICKERS[s.kind][0]+' 스티커';img.draggable=false;
@@ -2708,10 +2742,10 @@ function sendSticker(s,job,undo){
 }
 function forgetSticker(s){albumStickers=albumStickers.filter(function(q){return q!==s;});}
 function stickSticker(el){
-  var s=el.sticker,v=posOf(el);
+  var s=el.sticker,v=posOf(el),cid=couple.id;
   Object.assign(s,v);albumStickers.push(s);
   document.getElementById('album-empty').hidden=true;growCanvas();
-  sendSticker(s,function(){return sb.from('stickers').insert(Object.assign({couple_id:couple.id,album_id:s.album_id,kind:s.kind},v)).select('id').single().then(function(r){if(r.data) s.id=r.data.id;return r;});},
+  sendSticker(s,function(){return sb.from('stickers').insert(Object.assign({couple_id:cid,album_id:s.album_id,kind:s.kind},v)).select('id').single().then(function(r){if(r.data) s.id=r.data.id;return r;});},
     function(){s.lost=true;forgetSticker(s);});
 }
 function moveSticker(el){
@@ -2923,7 +2957,7 @@ function cancelPlacing(){
 }
 async function savePlacing(){
   if(!placing||!sb||!me||!couple||!openAlbum) return;
-  var pl=placing,alb=openAlbum;   // 저장하는 동안 앨범이 닫히거나 바뀌어도 시작할 때 것으로 끝까지 진행
+  var pl=placing,alb=openAlbum,cid=couple.id;   // 저장하는 동안 앨범이 닫히거나 바뀌어도 시작할 때 것으로 끝까지 진행
   var v=posOf(pl.el);
   var cap=(document.getElementById('place-caption').value||'').trim().slice(0,60);
   v.caption=cap||null;
@@ -2932,8 +2966,8 @@ async function savePlacing(){
   try{
     if(wasNew){
       ok.textContent='붙이는 중…';
-      var path=await uploadImage('album_',pl.img);
-      var ins=await sb.from('photos').insert(Object.assign({couple_id:couple.id,uploader_id:me.id,storage_path:path,album_id:alb.id},v));
+      var path=await uploadImage(cid,'album_',pl.img);
+      var ins=await sb.from('photos').insert(Object.assign({couple_id:cid,uploader_id:me.id,storage_path:path,album_id:alb.id},v));
       if(ins.error){removeImages([path]);throw ins.error;}
       pl.el.remove();URL.revokeObjectURL(pl.url);
     } else {
@@ -2953,15 +2987,13 @@ async function savePlacing(){
     alert('저장하지 못했어요. 인터넷 연결을 확인하고 다시 해주세요.');
   }finally{ok.disabled=false;ok.textContent=placing&&placing.mode==='new'?'붙이기':'완료';}
 }
-async function deletePlacing(){
-  if(!placing||placing.mode!=='edit'||!sb) return;
-  var p=placing.photo;
+function deletePlacing(){if(placing&&placing.mode==='edit') deleteAlbumPhoto(placing.photo);}
+async function deleteAlbumPhoto(p){
   if(!await askConfirm('이 사진 한 장만 앨범에서 떼어지고, 되돌릴 수 없어.')) return;
   var d=await sb.from('photos').delete().eq('id',p.id);
   if(d.error){alert('지우지 못했어요. 다시 해주세요.');return;}
   removeImages([p.storage_path]);
-  placing.el.remove();
-  placing=null;hidePlaceBar();
+  if(placing){placing.el.remove();placing=null;hidePlaceBar();}
   try{await loadAlbums();}catch(e){console.error(e);}
 }
 function nextInQueue(){if(albumQueue.length&&openAlbum&&!placing) startPlacingFile(albumQueue.shift());}
@@ -3047,7 +3079,7 @@ function turnAlbumPaper(){
 // 설정: 속지 네 장. 누르면 예시 앨범에 깔아 보여 줌
 var demoPaper='plain';
 function renderPaperSetting(){
-  document.getElementById('set-paper').hidden=!couple;
+  document.getElementById('set-paper').hidden=!couple||!!pastId;
   document.getElementById('paper-row').innerHTML=Object.keys(PAPERS).map(function(k){
     var on=k===basePaper();
     return '<button type="button" class="paper-card'+(on?' on':'')+'" onclick="openPaperView(\''+k+'\')" aria-label="'+PAPERS[k]+' 속지 미리 보기'+(on?', 쓰는 중':'')+'"><i data-p="'+k+'"></i>'+PAPERS[k]+'</button>';
@@ -3164,12 +3196,14 @@ async function deleteAlbum(){
 var notebooks=[],noteCounts={},openNote=null,noteMemos=[];
 async function loadNotebooks(){
   if(!sb||!me||!couple){notebooks=[];noteCounts={};renderNoteShelf();if(openNote)closeNote(true);return;}
+  var cid=couple.id;
   var qs=await Promise.all([
-    sb.from('notebooks').select('id,title,cover,created_at').eq('couple_id',couple.id).order('created_at'),
-    sb.from('memories').select('notebook_id').eq('couple_id',couple.id)
+    sb.from('notebooks').select('id,title,cover,created_at').eq('couple_id',cid).order('created_at'),
+    sb.from('memories').select('notebook_id').eq('couple_id',cid)
   ]);
   if(qs[0].error) throw qs[0].error;
   if(qs[1].error) throw qs[1].error;
+  if(!sameDiary(cid)) return;
   var counts={};
   qs[1].data.forEach(function(m){counts[m.notebook_id]=(counts[m.notebook_id]||0)+1;});
   notebooks=qs[0].data;noteCounts=counts;
@@ -3463,15 +3497,15 @@ document.getElementById('memo-save').addEventListener('click',async function(){
   if(memoSaving||!sb||!me||!couple||!openNote) return;
   if(!memoDraft.length){setMemoMsg('사진을 한 장 이상 넣어 주세요.');return;}
   if(inkPointer!==null) return;   // 쓰는 중인 획이 끝난 뒤에
-  var btn=this,note=openNote,body=document.getElementById('memo-body').value.trim().slice(0,2000),paths=[];
+  var btn=this,note=openNote,cid=couple.id,body=document.getElementById('memo-body').value.trim().slice(0,2000),paths=[];
   var ink=memoInk.length?{w:document.getElementById('memo-paper').offsetWidth,s:memoInk}:null;
   memoSaving=true;btn.disabled=true;setMemoMsg('');
   try{
     for(var i=0;i<memoDraft.length;i++){
       btn.textContent='올리는 중… ('+(i+1)+'/'+memoDraft.length+')';
-      paths.push(await uploadImage('memo_',memoDraft[i]));
+      paths.push(await uploadImage(cid,'memo_',memoDraft[i]));
     }
-    var ins=await sb.from('memories').insert({couple_id:couple.id,notebook_id:note.id,photos:paths,body:body,ink:ink});
+    var ins=await sb.from('memories').insert({couple_id:cid,notebook_id:note.id,photos:paths,body:body,ink:ink});
     if(ins.error) throw ins.error;
     document.getElementById('memo-editor').hidden=true;
     clearMemoDraft();
@@ -3568,15 +3602,16 @@ function chatToastTimerStart(){   // 다른 탭을 보는 동안 온 알림은 �
 }
 document.addEventListener('visibilitychange',chatToastTimerStart);
 function chatToast(m){
-  if(currentTab==='chat'&&!isCoverShown()&&document.visibilityState==='visible') return;   // 대화 창을 보고 있으면 목록에 바로 뜸
+  if(currentTab==='chat'&&!pastId&&!isCoverShown()&&document.visibilityState==='visible') return;   // 대화 창을 보고 있으면 목록에 바로 뜸
   if(pushOn&&(PUSH_ALWAYS||!document.hasFocus())) return;   // 이럴 땐 기기 알림(푸시)이 대신 뜸
-  document.getElementById('chat-toast-name').textContent=nickOf(m.sender_id);
+  document.getElementById('chat-toast-name').textContent=(home&&home.partner&&home.partner.nickname)||'짝꿍';
   document.getElementById('chat-toast-text').textContent=m.body;
   document.getElementById('chat-toast').classList.add('show');
   chatToastTimerStart();
 }
-function openChatFromToast(){
+async function openChatFromToast(){
   document.getElementById('chat-toast').classList.remove('show');
+  if(pastId) await openPast(null,'chat');
   if(isCoverShown()) openBook('chat'); else flipTo('chat');
 }
 function renderChat(){
@@ -3584,27 +3619,28 @@ function renderChat(){
   box.textContent='';delete box.dataset.day;
   chatMsgs.forEach(chatAppend);
   document.getElementById('chat-partner').textContent=partner?(partner.nickname||'짝꿍'):'대화';
-  box.classList.toggle('alone',!partner);
+  box.classList.toggle('alone',!partner&&!pastId);
   document.querySelectorAll('#chat-form input,#chat-form button').forEach(function(el){el.disabled=!partner;});
 }
 function chatListen(){
-  var id=couple?couple.id:null;
+  var id=home?home.couple.id:null;
   if(id===chatFor) return;
   if(chatChannel) sb.removeChannel(chatChannel);
   chatFor=id;
   chatChannel=id?sb.channel('chat-'+id)
-    .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'couple_id=eq.'+id},function(p){if(chatAdd(p.new)&&p.new.sender_id!==me.id) chatToast(p.new);})
-    .on('broadcast',{event:'left'},refreshFromServer)   // 짝꿍이 방금 탈퇴함: 신호만 믿지 않고 서버에서 다시 확인
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'couple_id=eq.'+id},function(p){if((pastId||chatAdd(p.new))&&p.new.sender_id!==me.id) chatToast(p.new);})   // 지난 다이어리를 보는 중이면 그 대화에 섞지 않고 알려만 줌
+    .on('broadcast',{event:'left'},refreshFromServer)   // 짝꿍이 방금 떠나거나 탈퇴함: 신호만 믿지 않고 서버에서 다시 확인
     .subscribe():null;
 }
 // older=true 면 지금 보이는 것보다 옛날 대화를 위에 이어 붙임
 async function loadChat(older){
-  var got=[];
+  var got=[],cid=couple&&couple.id;
   if(sb&&me&&couple){
-    var q=sb.from('messages').select('id,sender_id,body,created_at').eq('couple_id',couple.id).order('created_at',{ascending:false}).limit(CHAT_PAGE);
+    var q=sb.from('messages').select('id,sender_id,body,created_at').eq('couple_id',cid).order('created_at',{ascending:false}).limit(CHAT_PAGE);
     if(older&&chatMsgs.length) q=q.lt('created_at',chatMsgs[0].created_at);
     var r=await q;
     if(r.error){console.error('chat:',r.error);return;}   // 대화를 못 불러와도 다이어리는 그대로 쓸 수 있게
+    if(!sameDiary(cid)) return;
     got=r.data.reverse();
   }
   chatMsgs=older?got.concat(chatMsgs):got;
@@ -3727,7 +3763,7 @@ function renderFilmBtn(){
   document.getElementById('film-archive-open').hidden=!(me&&couple);
 }
 async function maybeShowFilm(){
-  if(filmChecking||!sb||!me||!couple) return;
+  if(filmChecking||!sb||!me||!couple||pastId) return;
   filmChecking=true;
   try{
     var f=await loadFilm(),seen=null;
@@ -4065,7 +4101,10 @@ var sb=window.supabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{g
 var me=null;          // 로그인한 사용자
 var myProfile=null;   // 내 닉네임
 var partner=null;     // 짝꿍 프로필 (아직 안 들어왔으면 null)
-var couple=null;      // 우리 다이어리 (초대 코드, 사귄 날)
+var couple=null;      // 화면에 펼쳐 둔 다이어리 (초대 코드, 사귄 날). partner 와 함께 pickDiary 가 정함
+var home=null;        // 지금 내 다이어리 {couple, partner}. 지난 다이어리를 펼쳐도 그대로. 대화 연결·기념일 알림은 이것만 봄
+var pasts=[];         // 지난 다이어리들 {couple, partner, closed: 덮인 시각}, 최근 것부터
+var pastId=null;      // 지난 다이어리를 펼쳐 뒀으면 그 커플 id
 var justCreated=false;
 var authMode='login';
 
@@ -4077,6 +4116,11 @@ function showGateSection(id){
 }
 
 function showCoupleGate(){
+  var again=pasts.length>0;
+  document.getElementById('gate-couple-title').textContent=again?'새로 시작하기':'짝꿍과 연결하기';
+  document.getElementById('gate-first').hidden=again;
+  document.getElementById('gate-again').hidden=!again;
+  document.getElementById('gate-or').textContent=again?'또는 새 짝꿍이 이미 만들었다면':'또는 짝꿍이 이미 만들었다면';
   document.getElementById('gate-nick').textContent=(myProfile&&myProfile.nickname)||'';
   showGateSection('gate-couple');
 }
@@ -4087,10 +4131,11 @@ function renderGate(){
   }
   if(!me){showGateSection('gate-auth');}
   else if(needsConsent()) showConsent();   // 동의 전에는 다이어리도 연결 화면도 안 보임
-  else if(!couple&&isSolo()){startSolo();return;}   // 혼자할게요로 가입: 연결 화면 없이 바로 내 다이어리를 만듦 (메일 인증 뒤 처음 로그인할 때도)
-  else if(!couple) showCoupleGate();
-  else if(justCreated&&!partner&&couple.invite_code){
-    document.getElementById('invite-code').textContent=couple.invite_code;
+  else if(!home&&isSolo()){startSolo();return;}   // 혼자할게요로 가입: 연결 화면 없이 바로 내 다이어리를 만듦 (메일 인증 뒤 처음 로그인할 때도)
+  else if(leftBook()){showGateSection(null);partnerLeft();}
+  else if(!home) showCoupleGate();
+  else if(justCreated&&!home.partner&&home.couple.invite_code){
+    document.getElementById('invite-code').textContent=home.couple.invite_code;
     showGateSection('gate-wait');
   }
   else {justCreated=false;enterDiary();}   // 짝꿍이 들어오면 코드는 무효화되고 바로 다이어리로
@@ -4177,22 +4222,30 @@ async function startSolo(){
 function enterDiary(){
   if(isGateShown()&&!isCoverShown()) riffle(1,{mid:function(){showGateSection(null);}});
   else showGateSection(null);
-  try{
-    if(partner) localStorage.setItem('paired',couple.id);
-    else if(localStorage.getItem('paired')===couple.id) partnerLeft();
-  }catch(e){}
+  try{if(home.partner) localStorage.setItem('paired',home.couple.id);}catch(e){}
   setTimeout(maybeShowFilm,700);   // 다이어리가 보인 다음 (돌아올 때마다 불려도 한 주에 한 번만 뜸)
 }
 
-// 짝꿍이 탈퇴함: 책을 덮고 표지 위에 한 번 알려 줌. 짝꿍이 있었는지는 기기마다 기억함(paired = 커플 id)
+// 이 기기에서 같이 쓰던 다이어리(paired = 커플 id)가 덮였고 덮은 사람이 내가 아니면 그 다이어리
+function leftBook(){
+  var id=null;
+  try{id=localStorage.getItem('paired');}catch(e){}
+  return !home&&pasts.filter(function(p){return p.couple.id===id&&p.couple.closed_by!==me.id;})[0]||null;
+}
+// 짝꿍이 떠나거나 탈퇴함: 책을 덮고 표지 위에 한 번 알려 줌. 표지 밑은 '새로 시작하기'
 var leftTimer=null;
 function partnerLeft(){
   clearTimeout(leftTimer);
-  if(!me||!couple||partner) return;
+  var book=me&&leftBook();
+  if(!book) return;
   if(flipping||isOverlayShown()){leftTimer=setTimeout(partnerLeft,500);return;}   // 쓰던 글이 날아가지 않게 열린 창이 닫힌 뒤에
   if(!isCoverShown()){closeBook();leftTimer=setTimeout(partnerLeft,500);return;}
-  try{localStorage.removeItem('paired');}catch(e){}
-  showNotice('짝꿍이 탈퇴했어요','내 기록은 그대로 남아 있어요. 새 짝꿍을 초대하면 이 기록을 같이 보게 돼요.');
+  localStorage.removeItem('paired');
+  pastId=null;pickDiary();
+  loadDiary();   // 다이어리가 없으니 화면을 비우기만 함
+  renderGate();
+  if(book.couple.closed_by) showNotice('짝꿍이 다이어리를 떠났어요','같이 쓴 기록은 지난 다이어리에서 계속 볼 수 있어요.');
+  else showNotice('짝꿍이 탈퇴했어요','같이 쓰던 다이어리는 덮였어요. 내 기록은 지난 다이어리에서 볼 수 있어요.');
 }
 function renderCoupleHeader(){
   var el=document.getElementById('header-couple');
@@ -4201,7 +4254,8 @@ function renderCoupleHeader(){
   document.getElementById('cover-tabs').hidden=!me;   // 로그인 전에는 표지에 책갈피가 없음
   renderFilmBtn();
   renderDday();
-  renderStartSetting();renderPaperSetting();
+  renderStartSetting();renderPaperSetting();renderPasts();
+  document.getElementById('btn-change').hidden=!(home&&home.partner)||!!pastId;
   annivCheck();
   if(!couple){el.innerHTML='';return;}
   var myNick=(myProfile&&myProfile.nickname)||'나';
@@ -4218,6 +4272,81 @@ function renderCoupleHeader(){
   } else {
     el.textContent='♥ '+myNick;
   }
+}
+
+// ===== 지난 다이어리 =====
+// 화면에 펼칠 다이어리를 고름: 지난 다이어리를 펼쳐 뒀으면 그것, 아니면 지금 내 것
+function pickDiary(){
+  var d=pasts.filter(function(p){return p.couple.id===pastId;})[0]||null;
+  if(!d){pastId=null;d=home;}
+  couple=d&&d.couple;partner=d&&d.partner;
+  document.body.classList.toggle('past',!!pastId);
+}
+function noDiary(){home=null;pasts=[];pastId=null;myProfile=null;pickDiary();}
+function renderPasts(){
+  var shelf=document.getElementById('past-shelf');
+  document.getElementById('set-past').hidden=!pasts.length;
+  shelf.innerHTML='';
+  function ym(iso){return calKey(new Date(iso)).slice(2,7).replace('-','.');}
+  pasts.forEach(function(p){
+    var b=document.createElement('button');
+    b.type='button';b.className='book-item';b.style.setProperty('--c','#8E3F49');
+    b.innerHTML='<span class="book-label"></span><span class="book-count"></span>';
+    b.querySelector('.book-label').textContent=nickOf(me.id)+(p.partner?' & '+p.partner.nickname:'');
+    b.querySelector('.book-count').textContent=ym(p.couple.created_at)+' – '+ym(p.closed);
+    b.onclick=function(){openPast(p.couple.id);};
+    shelf.appendChild(b);
+  });
+}
+// 지난 다이어리를 덮인 달부터 펼침. id 없이 부르면 내 다이어리로 돌아옴
+async function openPast(id,tab){
+  if(flipping||!id&&!home) return;
+  couple=null;await loadDiary();   // 먼저 비움: 못 불러와도 두 다이어리가 한 화면에 섞이지 않게
+  pastId=id||null;pickDiary();
+  var at=pastId?new Date(pasts.filter(function(p){return p.couple.id===pastId;})[0].closed):new Date();
+  buildCalendar(at.getFullYear(),at.getMonth());
+  function turn(){showTab(tab||'calendar');renderCoupleHeader();}
+  if(isCoverShown()) turn(); else riffle(pastId?-1:1,{content:true,mid:turn});
+  try{await loadDiary();}
+  catch(e){console.error('past:',e);showNotice('불러오지 못했어요','인터넷 연결을 확인하고 다시 열어 주세요.');}
+}
+
+// 짝꿍 바꾸기: 지금 다이어리를 덮고 '새로 시작하기'로. 두 번째 카드를 고르지 않고 닫으면 떠나지 않음
+async function changePartner(){
+  if(!sb||!me||!home||!home.partner||pastId) return;
+  if(!await askConfirm('이 다이어리는 덮이고, 둘 다 더 쓸 수 없어요. 기록은 지난 다이어리에서 계속 볼 수 있어요. 되돌릴 수 없어요.','짝꿍을 바꿀까요?','응, 바꿀래','아니, 그냥 둘래')) return;
+  var wipe=await askConfirm('내가 올린 사진과 내가 쓴 추억이에요. 남겨 두면 둘 다 계속 볼 수 있고, 지우면 되살릴 수 없어요.','내 사진을 다 지울까요?','응, 다 지울래','아니, 남겨 둘래');
+  if(wipe===null) return;
+  var cid=home.couple.id,failed=false;
+  document.getElementById('gate-loading-sub').textContent=wipe?'사진을 지우고 다이어리를 덮는 중이에요. 화면을 닫지 말아 주세요.':'다이어리를 덮는 중이에요.';
+  showGateSection('gate-loading');
+  var r=await sb.rpc('leave_couple');   // 덮는 것부터: 덮지 못했는데 사진만 지워지는 일이 없게
+  if(r.error){
+    console.error('leave:',r.error);
+    showGateSection(null);
+    showNotice('바꾸지 못했어요','인터넷 연결을 확인하고 다시 해주세요.');
+    return;
+  }
+  tellLeft();
+  if(wipe) try{
+    await removeMyFiles(cid);
+    var d=await Promise.all([
+      sb.from('photos').delete().eq('couple_id',cid).eq('uploader_id',me.id),
+      sb.from('memories').delete().eq('couple_id',cid).eq('author_id',me.id)
+    ]);
+    if(d[0].error||d[1].error) throw d[0].error||d[1].error;
+  }catch(e){console.error('wipe:',e);failed=true;}
+  await refreshSession({user:me});
+  if(failed) showNotice('사진을 다 지우지 못했어요','남은 사진은 지난 다이어리에서 한 장씩 지울 수 있어요.');
+}
+// 켜 둔 짝꿍 화면이 바로 알게. 못 가도 짝꿍이 다음에 열 때 알게 됨
+function tellLeft(){if(chatChannel) chatChannel.send({type:'broadcast',event:'left'}).catch(function(){});}
+// 내가 올린 사진 파일을 지움 (기록 없이 파일만 남은 것까지). cid 를 주면 그 다이어리 것만
+async function removeMyFiles(cid){
+  var f=await sb.rpc('my_photo_files');
+  if(f.error) throw f.error;
+  var l=f.data.filter(function(p){return !cid||p.indexOf(cid+'/')===0;});
+  for(var i=0;i<l.length;i+=100){var rm=await sb.storage.from('photos').remove(l.slice(i,i+100));if(rm.error) throw rm.error;}
 }
 
 // ===== D+N일 · 기념일 =====
@@ -4273,16 +4402,17 @@ function annivMessage(start,list){
 var annivTimer=null;
 function annivCheck(){
   clearTimeout(annivTimer);
-  if(!IS_FLOAT||!me||!couple||!couple.started_on||isSolo()||!('Notification' in window)) return;
+  var c=home&&home.couple;
+  if(!IS_FLOAT||!me||!c||!c.started_on||isSolo()||!('Notification' in window)) return;
   var kst=new Date(Date.now()+9*3600e3),today=kst.toISOString().slice(0,10);
   var next=Date.UTC(kst.getUTCFullYear(),kst.getUTCMonth(),kst.getUTCDate(),8-9);   // 오늘 한국 시간 8시
   if(kst.getUTCHours()>=8){
     next+=864e5;
-    var list=annivReminders(couple.started_on,today).filter(function(r){return !r.before||partner;});   // 짝꿍이 없으면 당일만 (서버와 같음)
+    var list=annivReminders(c.started_on,today).filter(function(r){return !r.before||home.partner;});   // 짝꿍이 없으면 당일만 (서버와 같음)
     var seen=null;try{seen=localStorage.getItem('anniv-shown');}catch(e){}
     if(list.length&&seen!==today){
       try{localStorage.setItem('anniv-shown',today);}catch(e){}
-      var msg=annivMessage(couple.started_on,list);
+      var msg=annivMessage(c.started_on,list);
       var n=new Notification(msg.title,{body:msg.body,icon:'icon-192.png',tag:msg.tag});
       n.onclick=function(){window.focus();};
     }
@@ -4291,7 +4421,7 @@ function annivCheck(){
 }
 // 8시에 깨어남. 며칠씩 켜 둔 사이 짝꿍이 시작한 날을 바꿨을 수 있어서 서버에서 다시 보고 알림 (못 물어보면 알던 날짜로)
 async function annivWake(){
-  var c=couple;
+  var c=home&&home.couple;
   if(sb&&c){
     var r=await sb.from('couples').select('started_on').eq('id',c.id).maybeSingle();
     if(r.data) c.started_on=r.data.started_on;
@@ -4301,7 +4431,7 @@ async function annivWake(){
 function ddayFmt(k){return k.replace(/-/g,'.')+' ('+CAL_DOW_KO[new Date(dKeyMs(k)).getUTCDay()]+')';}
 function renderDday(){
   var box=document.getElementById('cal-dday'),btn=document.getElementById('dday-btn'),list=document.getElementById('dday-list');
-  box.hidden=!(me&&couple&&!isSolo());
+  box.hidden=!(me&&couple&&!pastId&&!isSolo());   // 덮인 다이어리는 더 세지 않음
   if(box.hidden) return;
   var start=couple.started_on,today=calKey(new Date());
   btn.classList.toggle('unset',!start);
@@ -4344,7 +4474,7 @@ ddayBox.addEventListener('pointerleave',function(){ddayBox.classList.remove('hov
 function openStartSetting(){ddayClose();flipTo('settings');}
 function renderStartSetting(){
   var box=document.getElementById('set-start');
-  box.hidden=!(me&&couple&&!isSolo());
+  box.hidden=!(me&&couple&&!pastId&&!isSolo());
   if(box.hidden){toggleStartPicker(false);return;}
   var start=couple.started_on,today=calKey(new Date()),pick=document.getElementById('start-pick');
   pick.classList.toggle('unset',!start);
@@ -4410,23 +4540,28 @@ async function saveStartDate(v){
 }
 
 async function loadCouple(){
-  couple=null;partner=null;myProfile=null;
   var p=await sb.from('profiles').select('id,nickname,terms_version,hand_font').eq('id',me.id).maybeSingle();
   myProfile=p.data;
   if(myProfile&&myProfile.hand_font&&myProfile.hand_font!==handKey) useHandFont(myProfile.hand_font);   // 다른 기기에서 고른 글꼴 따라가기
-  var mem=await sb.from('couple_members').select('couple_id').eq('user_id',me.id).maybeSingle();
-  if(mem.error) throw mem.error;
-  if(!mem.data) return;
-  var c=await sb.from('couples').select('*').eq('id',mem.data.couple_id).single();
-  if(c.error) throw c.error;
-  couple=c.data;
-  var members=await sb.from('couple_members').select('user_id').eq('couple_id',couple.id);
-  if(members.error) throw members.error;   // 못 불러온 걸 짝꿍이 없는 걸로 알면 탈퇴했다고 잘못 알려 줌
-  var partnerId=members.data.map(function(m){return m.user_id;}).filter(function(id){return id!==me.id;})[0];
-  if(partnerId){
-    var pp=await sb.from('profiles').select('id,nickname').eq('id',partnerId).maybeSingle();
-    partner=pp.data||{id:partnerId,nickname:'짝꿍'};
+  // 서버 규칙이 내 다이어리 것만 보여 줌: 지금 것과 지난 것의 나와 짝꿍 줄 전부
+  var qs=await Promise.all([sb.from('couple_members').select('couple_id,user_id,closed_at,nickname'),sb.from('couples').select('*')]);
+  if(qs[0].error||qs[1].error) throw qs[0].error||qs[1].error;   // 못 불러온 걸 짝꿍이 없는 걸로 알면 떠났다고 잘못 알려 줌
+  var now=null,old=[];
+  qs[1].data.forEach(function(c){
+    var ms=qs[0].data.filter(function(m){return m.couple_id===c.id;});
+    var mine=ms.filter(function(m){return m.user_id===me.id;})[0],other=ms.filter(function(m){return m.user_id!==me.id;})[0];
+    if(!mine) return;
+    var d={couple:c,partner:other?{id:other.user_id,nickname:other.nickname||'짝꿍'}:null,closed:mine.closed_at};
+    if(d.closed) old.push(d); else now=d;
+  });
+  if(now&&now.partner){
+    var pp=await sb.from('profiles').select('nickname').eq('id',now.partner.id).maybeSingle();
+    if(pp.data) now.partner.nickname=pp.data.nickname;
   }
+  home=now;
+  pasts=old.sort(function(a,b){return a.closed<b.closed?1:-1;});
+  if(!home){var left=leftBook();pastId=left&&left.couple.id;}   // 짝꿍이 방금 떠났으면 알려 줄 때까지 그 다이어리를 읽기만 되게 펼쳐 둠
+  pickDiary();
 }
 
 // 캘린더·사진첩·추억·대화를 서버에서 다시 받아옴 (대화는 화면을 꺼 둔 사이에 온 메시지까지)
@@ -4439,7 +4574,7 @@ async function loadDiary(){
 async function refreshSession(session){
   me=session?session.user:null;
   try{
-    if(me) await loadCouple(); else {couple=null;partner=null;myProfile=null;}
+    if(me) await loadCouple(); else noDiary();
     await loadDiary();
     pushSync();   // 기다리지 않음: 알림 등록이 늦거나 실패해도 다이어리는 바로 열림
     maybeAskPush();
@@ -4544,17 +4679,14 @@ function copyInvite(el){
   if(navigator.clipboard) navigator.clipboard.writeText(couple.invite_code).then(done,function(){});
 }
 
-// 탈퇴: 내 계정과 내가 쓴 기록·사진이 지워짐. 짝꿍 기록은 남고, 짝꿍은 새 초대 코드를 받음.
+// 탈퇴: 내 계정과 내가 쓴 기록·사진이 지난 다이어리 것까지 지워짐. 같이 쓰던 다이어리는 덮이고, 짝꿍은 자기 기록을 계속 볼 수 있음.
 async function deleteAccount(){
   if(!sb||!me) return;
   // prompt 대신 확인 카드: 컴퓨터용 앱(Electron)은 prompt 를 지원하지 않음
-  if(!await askConfirm('내 계정과 내가 쓴 기록·사진이 모두 지워지고 되돌릴 수 없어요.'
-    +(partner?' 짝꿍의 기록은 남고, 짝꿍은 새 초대 코드로 다른 사람을 초대할 수 있어요.':''),'정말 탈퇴할까요?')) return;
+  if(!await askConfirm('내 계정과 내가 쓴 기록·사진이 '+(pasts.length?'지난 다이어리 것까지 ':'')+'모두 지워지고 되돌릴 수 없어요.'
+    +(home&&home.partner?' 같이 쓰던 다이어리는 덮이고, 짝꿍의 기록은 짝꿍이 계속 볼 수 있어요.':''),'정말 탈퇴할까요?')) return;
   try{
-    // 내 사진 파일부터 전부 지움 (기록 없이 파일만 남은 것까지). 하나라도 남으면 서버 함수가 탈퇴를 막음. DB 행은 서버 함수가 지움
-    var f=await sb.rpc('my_photo_files');
-    if(f.error) throw f.error;
-    for(var i=0;i<f.data.length;i+=100){var rm=await sb.storage.from('photos').remove(f.data.slice(i,i+100));if(rm.error) throw rm.error;}
+    await removeMyFiles();   // 사진 파일부터. 하나라도 남으면 서버 함수가 탈퇴를 막음. DB 행은 서버 함수가 지움
     var r=await sb.rpc('delete_my_account');
     if(r.error) throw r.error;
   }catch(err){
@@ -4562,9 +4694,9 @@ async function deleteAccount(){
     alert('탈퇴하지 못했어요. 인터넷 연결을 확인하고 다시 해주세요.');
     return;
   }
-  if(chatChannel) chatChannel.send({type:'broadcast',event:'left'}).catch(function(){});   // 켜 둔 짝꿍 화면이 바로 알게. 못 가도 짝꿍이 다음에 열 때 알게 됨
+  tellLeft();
   try{await sb.auth.signOut({scope:'local'});}catch(e){}   // 계정은 이미 없으니 이 기기 세션만 정리
-  me=null;couple=null;partner=null;myProfile=null;justCreated=false;
+  me=null;noDiary();justCreated=false;
   setAuthMode('login');
   document.getElementById('auth-email').value='';document.getElementById('auth-pw').value='';   // 지워진 계정 정보를 칸에 남기지 않음
   renderGate();   // 표지로 덮지 않음: 덮으면 아래 '탈퇴가 완료됐어요' 안내가 표지 뒤에 가려짐
