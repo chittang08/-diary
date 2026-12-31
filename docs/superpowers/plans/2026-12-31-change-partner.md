@@ -18,8 +18,8 @@
 - 지난 다이어리를 보는 중에 지금 짝꿍의 메시지가 옴 → 예전 대화에 안 섞임.
 
 ## Tasks
-- [ ] 1. DB: `couple_members.closed_at·nickname`, `couples.closed_by`, `my_couple_ids()`, `close_couple(cid)`, `leave_couple()`, `my_line_on(c, d)`, 읽기 규칙, `delete_my_account()`. 시험 `tests/change-partner.test.mjs`.
-- [ ] 2. 서버 함수: 두 함수 모두 `closed_at is null` 인 사람에게만 보냄.
-- [ ] 3. 앱과 위젯: 떠나기 카드 둘, 새로 시작하기 화면, 상대방 안내, 지난 다이어리 책장과 읽기 전용 화면. 위젯은 지금 다이어리만.
-- [ ] 4. 화면 시험: 폰·태블릿·컴퓨터, 임시 서버로.
-- [ ] 5. 약관·개인정보 안내 초안. 공개하는 날과 예고는 사용자가 정함.
+- [x] 1. DB: `couple_members.closed_at·nickname`, `couples.closed_by`, `my_couple_ids()`, `close_couple(cid)`, `leave_couple()`, `my_line_on(c, d)`, 읽기 규칙, `delete_my_account()`. 시험 `tests/change-partner.test.mjs`.
+- [x] 2. 서버 함수: 두 함수 모두 `closed_at is null` 인 사람에게만 보냄.
+- [x] 3. 앱과 위젯: 떠나기 카드 둘, 새로 시작하기 화면, 상대방 안내, 지난 다이어리 책장과 읽기 전용 화면. 위젯은 지금 다이어리만.
+- [x] 4. 화면 시험: 폰·태블릿·컴퓨터, 임시 서버로.
+- [x] 5. 약관·개인정보 안내 초안. 공개하는 날과 예고는 사용자가 정함.

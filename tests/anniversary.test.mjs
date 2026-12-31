@@ -277,7 +277,7 @@ function pc(start, { partner = {}, solo = false } = {}) {
   const q = { select: () => q, eq: () => q, maybeSingle: async () => (onServer.down ? { data: null, error: new Error("끊김") } : { data: { started_on: onServer.started_on }, error: null }) };
   class FakeDate extends Date { constructor(...a) { a.length ? super(...a) : super(clock.now); } static now() { return clock.now; } }
   class Notification { constructor(title, o) { shown.push({ title, body: o.body, tag: o.tag }); } }
-  const ctx = desktop({ Date: FakeDate, Notification, IS_FLOAT: true, me: { id: "나" }, couple: { id: "A", started_on: start }, partner, sb: { from: () => q }, isSolo: () => solo,
+  const ctx = desktop({ Date: FakeDate, Notification, IS_FLOAT: true, me: { id: "나" }, home: { couple: { id: "A", started_on: start }, partner }, sb: { from: () => q }, isSolo: () => solo,
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, clearTimeout: () => {}, setTimeout: (f, ms) => { clock.timer = ms; clock.fire = f; } });
   ctx.window = { focus() {}, Notification };
   return { shown, clock, onServer, async wake(iso) { clock.now = Date.parse(iso); await clock.fire(); }, at(iso) { clock.now = Date.parse(iso); ctx.annivCheck(); } };

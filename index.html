@@ -118,6 +118,8 @@ body{background-color:var(--desk);color:var(--ink);font-family:var(--body);font-
 .past .past-bar{display:flex;}
 .past-bar .close-book{flex:none;}
 #past-shelf{margin-bottom:18px;}
+#past-shelf .book-label{display:block;}
+#past-shelf b{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;}
 .past :is(.plan-add,.plan-del,#album-shelf .album-add,.album-tools,#album-view .corner,#album-view .curl,#note-shelf-panel .album-add,.chat-form,.chat-bell,.cal-pop){display:none;}
 .past .plan-card:has(.plan-list:empty){display:none;}
 .past .memo-plus{visibility:hidden;}
@@ -4291,8 +4293,9 @@ function renderPasts(){
   pasts.forEach(function(p){
     var b=document.createElement('button');
     b.type='button';b.className='book-item';b.style.setProperty('--c','#8E3F49');
-    b.innerHTML='<span class="book-label"></span><span class="book-count"></span>';
-    b.querySelector('.book-label').textContent=nickOf(me.id)+(p.partner?' & '+p.partner.nickname:'');
+    b.innerHTML='<span class="book-label"><b></b> <b></b></span><span class="book-count"></span>';
+    var who=b.querySelectorAll('b');   // 긴 별명은 저마다 줄여서 짝꿍 이름이 늘 보이게
+    who[0].textContent=nickOf(me.id);who[1].textContent=p.partner?'& '+p.partner.nickname:'';
     b.querySelector('.book-count').textContent=ym(p.couple.created_at)+' – '+ym(p.closed);
     b.onclick=function(){openPast(p.couple.id);};
     shelf.appendChild(b);
